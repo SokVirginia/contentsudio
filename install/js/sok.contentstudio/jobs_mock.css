@@ -1,0 +1,541 @@
+/* Content Studio — jobs list design mock (prototype only) */
+#sok-cs-jobs-mock.csjm {
+	--csjm-bg: #f4f5f7;
+	--csjm-panel: #ffffff;
+	--csjm-border: #e3e6eb;
+	--csjm-text: #1f2937;
+	--csjm-muted: #6b7280;
+	--csjm-accent: #2563eb;
+	--csjm-accent-soft: #eff6ff;
+	--csjm-ok: #059669;
+	--csjm-warn: #d97706;
+	--csjm-err: #dc2626;
+	--csjm-radius: 10px;
+	display: block;
+	margin: -12px -18px 0;
+	padding: 0 0 48px;
+	min-height: calc(100vh - 120px);
+	background: var(--csjm-bg);
+	color: var(--csjm-text);
+	font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+	line-height: 1.4;
+	box-sizing: border-box;
+}
+
+#sok-cs-jobs-mock.csjm *,
+#sok-cs-jobs-mock.csjm *::before,
+#sok-cs-jobs-mock.csjm *::after {
+	box-sizing: border-box;
+}
+
+#sok-cs-jobs-mock .csjm-banner {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 14px;
+	padding: 10px 18px;
+	background: #fffbeb;
+	border-bottom: 1px solid #fde68a;
+	font-size: 13px;
+	color: #92400e;
+}
+
+#sok-cs-jobs-mock .csjm-banner strong {
+	font-weight: 700;
+}
+
+#sok-cs-jobs-mock .csjm-banner span {
+	flex: 1 1 220px;
+	opacity: 0.92;
+}
+
+#sok-cs-jobs-mock .csjm-banner-link {
+	color: #92400e;
+	font-weight: 600;
+	text-decoration: underline;
+	text-underline-offset: 2px;
+}
+
+#sok-cs-jobs-mock .csjm-top {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 14px 20px;
+	padding: 18px 18px 10px;
+	background: var(--csjm-panel);
+	border-bottom: 1px solid var(--csjm-border);
+	position: sticky;
+	top: 0;
+	z-index: 4;
+}
+
+#sok-cs-jobs-mock .csjm-title {
+	margin: 0 0 6px;
+	font-size: 18px;
+	font-weight: 700;
+	letter-spacing: -0.02em;
+}
+
+#sok-cs-jobs-mock .csjm-summary {
+	margin: 0;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 2px;
+	font-size: 13px;
+	color: var(--csjm-muted);
+}
+
+#sok-cs-jobs-mock .csjm-sum-chip {
+	appearance: none;
+	border: 0;
+	background: transparent;
+	color: inherit;
+	padding: 2px 6px;
+	border-radius: 6px;
+	cursor: pointer;
+	font: inherit;
+}
+
+#sok-cs-jobs-mock .csjm-sum-chip:hover {
+	background: var(--csjm-accent-soft);
+	color: var(--csjm-accent);
+}
+
+#sok-cs-jobs-mock .csjm-sum-chip b {
+	font-weight: 700;
+	color: var(--csjm-text);
+}
+
+#sok-cs-jobs-mock .csjm-dot {
+	opacity: 0.5;
+	padding: 0 2px;
+}
+
+#sok-cs-jobs-mock .csjm-top-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+
+#sok-cs-jobs-mock .csjm-search {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 220px;
+	padding: 0 10px;
+	height: 34px;
+	border: 1px solid var(--csjm-border);
+	border-radius: 8px;
+	background: #fff;
+	color: var(--csjm-muted);
+}
+
+#sok-cs-jobs-mock .csjm-search input {
+	flex: 1;
+	min-width: 0;
+	border: 0;
+	outline: 0;
+	background: transparent;
+	font: inherit;
+	font-size: 13px;
+	color: var(--csjm-text);
+	height: 100%;
+}
+
+#sok-cs-jobs-mock .csjm-btn {
+	appearance: none;
+	border: 1px solid var(--csjm-border);
+	background: #fff;
+	color: var(--csjm-text);
+	border-radius: 8px;
+	padding: 0 12px;
+	height: 34px;
+	font: inherit;
+	font-size: 13px;
+	font-weight: 600;
+	cursor: pointer;
+	white-space: nowrap;
+}
+
+#sok-cs-jobs-mock .csjm-btn:hover {
+	border-color: #c9d0da;
+	background: #f9fafb;
+}
+
+#sok-cs-jobs-mock .csjm-btn-primary {
+	border-color: var(--csjm-accent);
+	background: var(--csjm-accent);
+	color: #fff;
+}
+
+#sok-cs-jobs-mock .csjm-btn-primary:hover {
+	background: #1d4ed8;
+	border-color: #1d4ed8;
+}
+
+#sok-cs-jobs-mock .csjm-filters {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	padding: 12px 18px 0;
+}
+
+#sok-cs-jobs-mock .csjm-chip {
+	appearance: none;
+	border: 1px solid var(--csjm-border);
+	background: #fff;
+	color: var(--csjm-muted);
+	border-radius: 999px;
+	padding: 4px 10px;
+	font: inherit;
+	font-size: 12px;
+	font-weight: 600;
+	cursor: pointer;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+
+#sok-cs-jobs-mock .csjm-chip span {
+	opacity: 0.75;
+	font-variant-numeric: tabular-nums;
+}
+
+#sok-cs-jobs-mock .csjm-chip.is-on {
+	border-color: #bfdbfe;
+	background: var(--csjm-accent-soft);
+	color: #1d4ed8;
+}
+
+#sok-cs-jobs-mock .csjm-body {
+	padding: 8px 18px 0;
+	max-width: 980px;
+}
+
+#sok-cs-jobs-mock .csjm-sec {
+	margin-top: 18px;
+}
+
+#sok-cs-jobs-mock .csjm-sec-label {
+	margin: 0 0 8px;
+	font-size: 12px;
+	font-weight: 700;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	color: var(--csjm-muted);
+	display: flex;
+	align-items: baseline;
+	gap: 8px;
+}
+
+#sok-cs-jobs-mock .csjm-sec-hint {
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 0;
+	text-transform: none;
+	color: var(--csjm-warn);
+	background: #fffbeb;
+	border: 1px solid #fde68a;
+	border-radius: 999px;
+	padding: 1px 8px;
+}
+
+#sok-cs-jobs-mock .csjm-card {
+	background: #fff;
+	border: 1px solid #bfdbfe;
+	border-radius: 12px;
+	padding: 14px 16px;
+	box-shadow: 0 1px 0 rgba(37, 99, 235, 0.06);
+}
+
+#sok-cs-jobs-mock .csjm-card-live {
+	background: linear-gradient(180deg, #f8fbff 0%, #fff 70%);
+}
+
+#sok-cs-jobs-mock .csjm-card-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	gap: 10px 14px;
+}
+
+#sok-cs-jobs-mock .csjm-card-main {
+	flex: 1 1 220px;
+	min-width: 0;
+}
+
+#sok-cs-jobs-mock .csjm-card-side {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px;
+	margin-left: auto;
+}
+
+#sok-cs-jobs-mock .csjm-name {
+	display: block;
+	font-size: 15px;
+	font-weight: 700;
+	letter-spacing: -0.01em;
+	color: var(--csjm-text);
+}
+
+#sok-cs-jobs-mock .csjm-meta {
+	display: block;
+	margin-top: 2px;
+	font-size: 12px;
+	color: var(--csjm-muted);
+}
+
+#sok-cs-jobs-mock .csjm-progress-num {
+	font-size: 13px;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	color: var(--csjm-text);
+}
+
+#sok-cs-jobs-mock .csjm-bar {
+	margin-top: 12px;
+	height: 8px;
+	border-radius: 999px;
+	background: #e0e7ff;
+	overflow: hidden;
+}
+
+#sok-cs-jobs-mock .csjm-bar-fill {
+	display: block;
+	height: 100%;
+	border-radius: inherit;
+	background: var(--csjm-accent);
+	animation: csjm-pulse-bar 2.4s ease-in-out infinite;
+}
+
+@keyframes csjm-pulse-bar {
+	0%, 100% { opacity: 1; }
+	50% { opacity: 0.72; }
+}
+
+#sok-cs-jobs-mock .csjm-live-stats {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 12px;
+	margin-top: 10px;
+	font-size: 12px;
+	color: var(--csjm-muted);
+}
+
+#sok-cs-jobs-mock .csjm-live-stats .csjm-muted {
+	margin-left: auto;
+}
+
+#sok-cs-jobs-mock .csjm-rows {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	background: #fff;
+	border: 1px solid var(--csjm-border);
+	border-radius: 12px;
+	overflow: hidden;
+}
+
+#sok-cs-jobs-mock .csjm-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 10px;
+	padding: 10px 12px;
+	border-top: 1px solid var(--csjm-border);
+	cursor: pointer;
+	transition: background 0.15s ease;
+}
+
+#sok-cs-jobs-mock .csjm-row:first-child {
+	border-top: 0;
+}
+
+#sok-cs-jobs-mock .csjm-row:hover {
+	background: #f8fafc;
+}
+
+#sok-cs-jobs-mock .csjm-row.is-flash {
+	background: var(--csjm-accent-soft);
+}
+
+#sok-cs-jobs-mock .csjm-row-main {
+	flex: 1 1 200px;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 1px;
+}
+
+#sok-cs-jobs-mock .csjm-row .csjm-name {
+	font-size: 14px;
+	font-weight: 600;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+#sok-cs-jobs-mock .csjm-row-attention {
+	background: #fffdf7;
+}
+
+#sok-cs-jobs-mock .csjm-row-attention:hover {
+	background: #fffbeb;
+}
+
+#sok-cs-jobs-mock .csjm-row-done .csjm-name {
+	font-weight: 500;
+	color: #374151;
+}
+
+#sok-cs-jobs-mock .csjm-row-quiet .csjm-name {
+	font-weight: 500;
+}
+
+#sok-cs-jobs-mock .csjm-queue-pos {
+	width: 22px;
+	height: 22px;
+	border-radius: 999px;
+	background: #f3f4f6;
+	color: #4b5563;
+	font-size: 11px;
+	font-weight: 700;
+	display: inline-grid;
+	place-items: center;
+	flex: none;
+}
+
+#sok-cs-jobs-mock .csjm-status {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 2px 8px;
+	border-radius: 999px;
+	font-size: 11px;
+	font-weight: 700;
+	white-space: nowrap;
+	flex: none;
+}
+
+#sok-cs-jobs-mock .csjm-status-run {
+	background: #eef2ff;
+	color: #4338ca;
+}
+
+#sok-cs-jobs-mock .csjm-status-queue {
+	background: #f5f3ff;
+	color: #6d28d9;
+}
+
+#sok-cs-jobs-mock .csjm-status-review {
+	background: #fffbeb;
+	color: #b45309;
+}
+
+#sok-cs-jobs-mock .csjm-status-stopped {
+	background: #fff7ed;
+	color: #c2410c;
+}
+
+#sok-cs-jobs-mock .csjm-status-draft {
+	background: #f1f5f9;
+	color: #475569;
+}
+
+#sok-cs-jobs-mock .csjm-status-done {
+	padding: 0;
+	width: 22px;
+	height: 22px;
+	justify-content: center;
+	background: #f0fdfa;
+	color: #0f766e;
+}
+
+#sok-cs-jobs-mock .csjm-spin {
+	width: 10px;
+	height: 10px;
+	border: 2px solid rgba(67, 56, 202, 0.25);
+	border-top-color: #4338ca;
+	border-radius: 50%;
+	animation: csjm-spin 0.7s linear infinite;
+}
+
+@keyframes csjm-spin {
+	to { transform: rotate(360deg); }
+}
+
+#sok-cs-jobs-mock .csjm-attn {
+	font-size: 12px;
+	font-weight: 700;
+	color: var(--csjm-warn);
+	margin-left: auto;
+}
+
+#sok-cs-jobs-mock .csjm-attn-err {
+	color: var(--csjm-err);
+}
+
+#sok-cs-jobs-mock .csjm-row .csjm-btn {
+	height: 30px;
+	padding: 0 10px;
+	font-size: 12px;
+}
+
+#sok-cs-jobs-mock .csjm-empty {
+	margin: 28px 0 0;
+	padding: 28px;
+	text-align: center;
+	color: var(--csjm-muted);
+	background: #fff;
+	border: 1px dashed var(--csjm-border);
+	border-radius: 12px;
+}
+
+#sok-cs-jobs-mock .csjm-notes {
+	margin: 28px 18px 0;
+	max-width: 980px;
+	padding: 14px 16px;
+	border-radius: 12px;
+	border: 1px solid var(--csjm-border);
+	background: #fff;
+	color: var(--csjm-muted);
+	font-size: 13px;
+}
+
+#sok-cs-jobs-mock .csjm-notes h3 {
+	margin: 0 0 8px;
+	font-size: 13px;
+	font-weight: 700;
+	color: var(--csjm-text);
+}
+
+#sok-cs-jobs-mock .csjm-notes ul {
+	margin: 0;
+	padding-left: 18px;
+}
+
+#sok-cs-jobs-mock .csjm-notes li {
+	margin: 3px 0;
+}
+
+@media (max-width: 720px) {
+	#sok-cs-jobs-mock .csjm-card-side {
+		width: 100%;
+		margin-left: 0;
+		justify-content: space-between;
+	}
+
+	#sok-cs-jobs-mock .csjm-attn {
+		margin-left: 0;
+	}
+
+	#sok-cs-jobs-mock .csjm-search {
+		min-width: 0;
+		flex: 1 1 160px;
+	}
+}

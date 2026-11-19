@@ -1,0 +1,422 @@
+/* Content Studio — user help / справочник */
+#sok-cs-help.cshelp {
+	--csh-bg: #f4f5f7;
+	--csh-panel: #ffffff;
+	--csh-border: #e3e6eb;
+	--csh-text: #1f2937;
+	--csh-muted: #6b7280;
+	--csh-accent: #2563eb;
+	--csh-accent-soft: #eff6ff;
+	--csh-ok: #059669;
+	--csh-info: #2563eb;
+	--csh-warn: #d97706;
+	--csh-err: #dc2626;
+	--csh-radius: 12px;
+	display: block;
+	margin: -12px -18px 0;
+	padding: 0 0 56px;
+	min-height: calc(100vh - 120px);
+	background: var(--csh-bg);
+	color: var(--csh-text);
+	font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+	line-height: 1.5;
+	box-sizing: border-box;
+}
+
+#sok-cs-help.cshelp *,
+#sok-cs-help.cshelp *::before,
+#sok-cs-help.cshelp *::after {
+	box-sizing: border-box;
+}
+
+#sok-cs-help .csh-hero {
+	padding: 22px 22px 18px;
+	background: linear-gradient(180deg, #f8fbff 0%, #fff 78%);
+	border-bottom: 1px solid var(--csh-border);
+}
+
+#sok-cs-help .csh-hero-inner {
+	max-width: 980px;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 16px 24px;
+}
+
+#sok-cs-help .csh-kicker {
+	margin: 0 0 6px;
+	font-size: 12px;
+	font-weight: 700;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	color: var(--csh-accent);
+}
+
+#sok-cs-help .csh-title {
+	margin: 0 0 8px;
+	font-size: 26px;
+	font-weight: 800;
+	letter-spacing: -0.03em;
+}
+
+#sok-cs-help .csh-lead {
+	margin: 0;
+	max-width: 640px;
+	font-size: 15px;
+	color: var(--csh-muted);
+}
+
+#sok-cs-help .csh-hero-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+#sok-cs-help .csh-btn {
+	appearance: none;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	height: 36px;
+	padding: 0 14px;
+	border-radius: 8px;
+	border: 1px solid var(--csh-border);
+	background: #fff;
+	color: var(--csh-text);
+	font: inherit;
+	font-size: 13px;
+	font-weight: 600;
+	text-decoration: none;
+	cursor: pointer;
+}
+
+#sok-cs-help .csh-btn:hover {
+	background: #f9fafb;
+	border-color: #c9d0da;
+}
+
+#sok-cs-help .csh-btn-primary {
+	border-color: var(--csh-accent);
+	background: var(--csh-accent);
+	color: #fff;
+}
+
+#sok-cs-help .csh-btn-primary:hover {
+	background: #1d4ed8;
+	border-color: #1d4ed8;
+}
+
+#sok-cs-help .csh-layout {
+	max-width: 980px;
+	margin: 0 auto;
+	padding: 18px 18px 0;
+	display: grid;
+	grid-template-columns: 220px minmax(0, 1fr);
+	gap: 18px;
+}
+
+#sok-cs-help .csh-toc {
+	position: sticky;
+	top: 12px;
+	align-self: start;
+	background: var(--csh-panel);
+	border: 1px solid var(--csh-border);
+	border-radius: var(--csh-radius);
+	padding: 14px;
+}
+
+#sok-cs-help .csh-toc h2 {
+	margin: 0 0 10px;
+	font-size: 12px;
+	font-weight: 700;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	color: var(--csh-muted);
+}
+
+#sok-cs-help .csh-toc ol {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
+#sok-cs-help .csh-toc a {
+	display: block;
+	padding: 7px 10px;
+	border-radius: 8px;
+	color: var(--csh-text);
+	text-decoration: none;
+	font-size: 13px;
+	font-weight: 600;
+}
+
+#sok-cs-help .csh-toc a:hover {
+	background: var(--csh-accent-soft);
+	color: var(--csh-accent);
+}
+
+#sok-cs-help .csh-main {
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+}
+
+#sok-cs-help .csh-card {
+	background: var(--csh-panel);
+	border: 1px solid var(--csh-border);
+	border-radius: var(--csh-radius);
+	padding: 18px 18px 16px;
+	scroll-margin-top: 16px;
+}
+
+#sok-cs-help .csh-card h2 {
+	margin: 0 0 8px;
+	font-size: 18px;
+	font-weight: 800;
+	letter-spacing: -0.02em;
+}
+
+#sok-cs-help .csh-card h3 {
+	margin: 16px 0 8px;
+	font-size: 15px;
+	font-weight: 700;
+}
+
+#sok-cs-help .csh-card p {
+	margin: 0 0 10px;
+	font-size: 14px;
+	color: #374151;
+}
+
+#sok-cs-help .csh-card ul,
+#sok-cs-help .csh-card ol {
+	margin: 0 0 12px;
+	padding-left: 18px;
+	font-size: 14px;
+	color: #374151;
+}
+
+#sok-cs-help .csh-card li {
+	margin: 4px 0;
+}
+
+#sok-cs-help .csh-note {
+	margin: 12px 0 0;
+	padding: 12px 14px;
+	border-radius: 10px;
+	background: #fffbeb;
+	border: 1px solid #fde68a;
+	color: #92400e;
+	font-size: 13px;
+}
+
+#sok-cs-help .csh-note strong {
+	font-weight: 700;
+}
+
+#sok-cs-help .csh-tip {
+	margin: 12px 0 0;
+	padding: 12px 14px;
+	border-radius: 10px;
+	background: var(--csh-accent-soft);
+	border: 1px solid #bfdbfe;
+	color: #1e40af;
+	font-size: 13px;
+}
+
+#sok-cs-help .csh-figure {
+	margin: 14px 0 6px;
+	padding: 14px;
+	border-radius: 12px;
+	background: #f8fafc;
+	border: 1px solid var(--csh-border);
+	overflow: auto;
+}
+
+#sok-cs-help .csh-figure svg {
+	display: block;
+	width: 100%;
+	height: auto;
+	max-width: 860px;
+	margin: 0 auto;
+}
+
+#sok-cs-help .csh-caption {
+	margin: 8px 0 0;
+	font-size: 12px;
+	color: var(--csh-muted);
+	text-align: center;
+}
+
+#sok-cs-help .csh-grid-2 {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 12px;
+	margin-top: 12px;
+}
+
+#sok-cs-help .csh-mini {
+	padding: 12px 14px;
+	border-radius: 10px;
+	border: 1px solid var(--csh-border);
+	background: #fff;
+}
+
+#sok-cs-help .csh-mini h4 {
+	margin: 0 0 6px;
+	font-size: 14px;
+	font-weight: 700;
+}
+
+#sok-cs-help .csh-mini p {
+	margin: 0;
+	font-size: 13px;
+	color: var(--csh-muted);
+}
+
+#sok-cs-help .csh-badges {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin: 10px 0 4px;
+}
+
+#sok-cs-help .csh-badge {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 4px 10px;
+	border-radius: 999px;
+	font-size: 12px;
+	font-weight: 700;
+	white-space: nowrap;
+}
+
+/* Job statuses */
+#sok-cs-help .csh-badge-draft { background: #f1f5f9; color: #475569; }
+#sok-cs-help .csh-badge-queue { background: #f5f3ff; color: #6d28d9; }
+#sok-cs-help .csh-badge-run { background: #eef2ff; color: #4338ca; }
+#sok-cs-help .csh-badge-stop { background: #fff7ed; color: #c2410c; }
+#sok-cs-help .csh-badge-job-ready { background: #fffbeb; color: #b45309; }
+#sok-cs-help .csh-badge-done { background: #f0fdfa; color: #0f766e; }
+
+/* Item statuses — separate palette from jobs */
+#sok-cs-help .csh-badge-pending { background: #e2e8f0; color: #334155; }
+#sok-cs-help .csh-badge-item-ready { background: #ecfdf5; color: #047857; }
+#sok-cs-help .csh-badge-applied { background: #eff6ff; color: #1d4ed8; }
+#sok-cs-help .csh-badge-excluded { background: #f5f5f4; color: #78716c; }
+#sok-cs-help .csh-badge-skipped { background: #ecfeff; color: #0e7490; }
+#sok-cs-help .csh-badge-err { background: #fef2f2; color: #b91c1c; }
+#sok-cs-help .csh-badge-muted { background: #f3f4f6; color: #6b7280; }
+
+/* Legacy aliases */
+#sok-cs-help .csh-badge-ready { background: #ecfdf5; color: #047857; }
+
+#sok-cs-help .csh-table-wrap {
+	overflow: auto;
+	margin: 10px 0 4px;
+	border: 1px solid var(--csh-border);
+	border-radius: 10px;
+}
+
+#sok-cs-help .csh-table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 13px;
+}
+
+#sok-cs-help .csh-table th,
+#sok-cs-help .csh-table td {
+	padding: 10px 12px;
+	border-bottom: 1px solid var(--csh-border);
+	text-align: left;
+	vertical-align: top;
+}
+
+#sok-cs-help .csh-table th {
+	background: #f8fafc;
+	font-size: 12px;
+	font-weight: 700;
+	color: var(--csh-muted);
+}
+
+#sok-cs-help .csh-table tr:last-child td {
+	border-bottom: 0;
+}
+
+#sok-cs-help .csh-steps {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 10px;
+	margin: 12px 0 4px;
+}
+
+#sok-cs-help .csh-step {
+	padding: 14px;
+	border-radius: 12px;
+	border: 1px solid var(--csh-border);
+	background: #fff;
+}
+
+#sok-cs-help .csh-step-num {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 28px;
+	height: 28px;
+	border-radius: 999px;
+	background: var(--csh-accent-soft);
+	color: var(--csh-accent);
+	font-size: 13px;
+	font-weight: 800;
+	margin-bottom: 8px;
+}
+
+#sok-cs-help .csh-step h4 {
+	margin: 0 0 6px;
+	font-size: 14px;
+	font-weight: 700;
+}
+
+#sok-cs-help .csh-step p {
+	margin: 0;
+	font-size: 13px;
+	color: var(--csh-muted);
+}
+
+#sok-cs-help .csh-footer-link {
+	margin-top: 8px;
+	font-size: 13px;
+}
+
+#sok-cs-help .csh-footer-link a {
+	color: var(--csh-accent);
+	font-weight: 600;
+	text-decoration: none;
+}
+
+#sok-cs-help .csh-footer-link a:hover {
+	text-decoration: underline;
+}
+
+@media (max-width: 860px) {
+	#sok-cs-help .csh-layout {
+		grid-template-columns: 1fr;
+	}
+	#sok-cs-help .csh-toc {
+		position: static;
+	}
+	#sok-cs-help .csh-toc ol {
+		flex-direction: row;
+		flex-wrap: wrap;
+	}
+	#sok-cs-help .csh-steps,
+	#sok-cs-help .csh-grid-2 {
+		grid-template-columns: 1fr;
+	}
+}

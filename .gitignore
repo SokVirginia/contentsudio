@@ -1,0 +1,18 @@
+# IDE / OS
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Logs / temp
+*.log
+*.tmp
+*.bak
+*.cache
+
+# Local env / secrets (if appear later)
+.env
+.env.*
+!.env.example
