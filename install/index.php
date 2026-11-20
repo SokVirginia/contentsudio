@@ -126,16 +126,6 @@ class sok_contentstudio extends CModule
 		ModuleManager::registerModule($this->MODULE_ID);
 		\COption::SetOptionString($this->MODULE_ID, 'GROUP_DEFAULT_RIGHT', 'W');
 		\COption::SetOptionString($this->MODULE_ID, 'IBLOCK_IDS', '1');
-		\COption::SetOptionString(
-			$this->MODULE_ID,
-			'STUB_PREVIEW_TEMPLATE',
-			'{NAME}. Поставка со склада.'
-		);
-		\COption::SetOptionString(
-			$this->MODULE_ID,
-			'ALLOWED_PROPERTIES',
-			'ARTNUMBER,SIZE,STANDARD,WALL_THICKNESS'
-		);
 
 		if (!Loader::includeModule($this->MODULE_ID)) {
 			return false;

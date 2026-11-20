@@ -88,8 +88,6 @@ function sokCsFmtTs(?string $ts): string
 			<div class="h-stat is-neg"><span>Списано всего</span><b><?= htmlspecialcharsbx(sokCsFmtRub($stats['charged_rub'])) ?></b></div>
 			<div class="h-stat is-pos"><span>Пополнено всего</span><b><?= htmlspecialcharsbx(sokCsFmtRub($stats['topup_rub'])) ?></b></div>
 			<div class="h-stat"><span>Операций</span><b><?= (int)$stats['operations'] ?></b></div>
-			<div class="h-stat" title="Служебно / отладка"><span>Токены in · debug</span><b><?= number_format((int)$stats['tokens_in'], 0, '.', ' ') ?></b></div>
-			<div class="h-stat" title="Служебно / отладка"><span>Токены out · debug</span><b><?= number_format((int)$stats['tokens_out'], 0, '.', ' ') ?></b></div>
 		</div>
 
 		<p class="h-lead" style="margin-top:0">
@@ -98,7 +96,7 @@ function sokCsFmtTs(?string $ts): string
 
 			<section class="h-card" id="csh-ops">
 				<h2>Журнал</h2>
-				<p class="h-card-sub">Списания в ₽. Колонка «Токены» — временно для отладки (не для пользователя сервиса).</p>
+				<p class="h-card-sub">Списания и пополнения в ₽.</p>
 				<div class="h-chips">
 					<span class="h-chip">списания: <?= (int)$stats['charge_ops'] ?></span>
 					<span class="h-chip">пробные: <?= (int)$stats['test_ops'] ?></span>
@@ -118,7 +116,6 @@ function sokCsFmtTs(?string $ts): string
 									<th>Баланс</th>
 									<th>Задание</th>
 									<th>Модель</th>
-									<th title="Служебно / отладка">Токены · debug</th>
 								</tr>
 							</thead>
 							<tbody>
@@ -137,8 +134,6 @@ function sokCsFmtTs(?string $ts): string
 								if ($modelImage !== '') {
 									$model .= ($model !== '' ? ' · ' : '') . $modelImage;
 								}
-								$tokIn = (int)($h['tokens_in'] ?? 0);
-								$tokOut = (int)($h['tokens_out'] ?? 0);
 								?>
 								<tr>
 									<td><?= htmlspecialcharsbx(sokCsFmtTs($h['ts'] ?? null)) ?></td>
@@ -151,7 +146,6 @@ function sokCsFmtTs(?string $ts): string
 										<?php if ($jobId <= 0 && $elId <= 0): ?>—<?php endif; ?>
 									</td>
 									<td><?= $model !== '' ? '<code>' . htmlspecialcharsbx($model) . '</code>' : '—' ?></td>
-									<td><?= ($tokIn || $tokOut) ? ($tokIn . ' / ' . $tokOut) : '—' ?></td>
 								</tr>
 							<?php endforeach; ?>
 							</tbody>

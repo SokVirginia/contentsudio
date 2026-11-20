@@ -21,15 +21,14 @@ class Config
 		return in_array($iblockId, self::getIblockIds(), true);
 	}
 
+	/**
+	 * Prefill for property checklist. Empty → FieldCatalog берёт первые доступные свойства ИБ.
+	 *
+	 * @return string[]
+	 */
 	public static function getAllowedProperties(): array
 	{
-		$raw = (string)Option::get(
-			self::MODULE_ID,
-			'ALLOWED_PROPERTIES',
-			'ARTNUMBER,SIZE,STANDARD,WALL_THICKNESS'
-		);
-		$codes = array_filter(array_map('trim', preg_split('/[\s,;]+/', $raw)));
-		return array_values(array_unique($codes));
+		return [];
 	}
 
 	/**
@@ -266,26 +265,17 @@ class Config
 
 	public static function getStubPreviewTemplate(): string
 	{
-		return (string)Option::get(
-			self::MODULE_ID,
-			'STUB_PREVIEW_TEMPLATE',
-			'{NAME}. Поставка со склада.'
-		);
+		return '{NAME}. Поставка со склада.';
 	}
 
 	public static function getDefaultProcessor(): string
 	{
-		$code = trim((string)Option::get(self::MODULE_ID, 'DEFAULT_PROCESSOR', 'openai'));
-		return in_array($code, ['openai', 'script_stub'], true) ? $code : 'openai';
+		return 'openai';
 	}
 
 	public static function getServiceBaseUrl(): string
 	{
-		$url = trim((string)Option::get(self::MODULE_ID, 'SERVICE_BASE_URL', self::DEFAULT_SERVICE_BASE_URL));
-		if ($url === '') {
-			$url = self::DEFAULT_SERVICE_BASE_URL;
-		}
-		return rtrim($url, '/');
+		return rtrim(self::DEFAULT_SERVICE_BASE_URL, '/');
 	}
 
 	public static function getServiceApiKey(): string
@@ -301,14 +291,12 @@ class Config
 
 	public static function getDefaultTextModel(): string
 	{
-		$m = trim((string)Option::get(self::MODULE_ID, 'DEFAULT_TEXT_MODEL', 'gpt-4o-mini'));
-		return $m !== '' ? $m : 'gpt-4o-mini';
+		return 'gpt-4o-mini';
 	}
 
 	public static function getDefaultImageModel(): string
 	{
-		$m = trim((string)Option::get(self::MODULE_ID, 'DEFAULT_IMAGE_MODEL', 'gpt-image-1-mini'));
-		return $m !== '' ? $m : 'gpt-image-1-mini';
+		return 'gpt-image-1-mini';
 	}
 
 	/** Legacy flat price (fallback if model tariff missing). */
@@ -337,9 +325,38 @@ class Config
 		return max(0.0, round($v, 2));
 	}
 
+	/**
+	 * Коэффициент объёма текста (символов на ед.) — со стороны сервиса
+	 * (`tariffs.defaults.chars_per_token` в /account). Локальный fallback 2.3.
+	 */
 	public static function getCharsPerToken(): float
 	{
-		$v = (float)str_replace(',', '.', (string)Option::get(self::MODULE_ID, 'CHARS_PER_TOKEN', '2.3'));
+		$fromService = self::charsPerTokenFromServiceCache();
+		if ($fromService !== null) {
+			return $fromService;
+		}
+		return 2.3;
+	}
+
+	protected static function charsPerTokenFromServiceCache(): ?float
+	{
+		$raw = (string)Option::get(self::MODULE_ID, 'SERVICE_ACCOUNT_CACHE_JSON', '');
+		if ($raw === '') {
+			return null;
+		}
+		$decoded = json_decode($raw, true);
+		if (!is_array($decoded) || !is_array($decoded['account'] ?? null)) {
+			return null;
+		}
+		$tariffs = $decoded['account']['tariffs'] ?? null;
+		if (!is_array($tariffs)) {
+			return null;
+		}
+		$defaults = is_array($tariffs['defaults'] ?? null) ? $tariffs['defaults'] : [];
+		$v = (float)str_replace(',', '.', (string)($defaults['chars_per_token'] ?? ''));
+		if ($v < 0.5 || $v > 8.0) {
+			return null;
+		}
 		return max(1.5, min(4.0, $v));
 	}
 
@@ -351,22 +368,22 @@ class Config
 
 	public static function getLimitBriefChars(): int
 	{
-		return max(200, min(10000, (int)Option::get(self::MODULE_ID, 'LIMIT_BRIEF_CHARS', '2000')));
+		return max(200, min(10000, (int)Option::get(self::MODULE_ID, 'LIMIT_BRIEF_CHARS', '5000')));
 	}
 
 	public static function getLimitHintChars(): int
 	{
-		return max(100, min(10000, (int)Option::get(self::MODULE_ID, 'LIMIT_HINT_CHARS', '2000')));
+		return max(100, min(10000, (int)Option::get(self::MODULE_ID, 'LIMIT_HINT_CHARS', '5000')));
 	}
 
 	public static function getLimitFieldChars(): int
 	{
-		return max(200, min(20000, (int)Option::get(self::MODULE_ID, 'LIMIT_FIELD_CHARS', '1200')));
+		return max(200, min(20000, (int)Option::get(self::MODULE_ID, 'LIMIT_FIELD_CHARS', '5000')));
 	}
 
 	public static function getLimitProductContextChars(): int
 	{
-		return max(500, min(20000, (int)Option::get(self::MODULE_ID, 'LIMIT_PRODUCT_CONTEXT_CHARS', '2500')));
+		return max(500, min(20000, (int)Option::get(self::MODULE_ID, 'LIMIT_PRODUCT_CONTEXT_CHARS', '5000')));
 	}
 
 	public static function getNormTokensName(): int

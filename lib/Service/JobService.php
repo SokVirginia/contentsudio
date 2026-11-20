@@ -1564,7 +1564,13 @@ class JobService
 			$seo = self::filterCodes($rawSeo, Config::getAllowedSectionSeo()) ?? [];
 		} else {
 			$fields = self::filterCodes($rawFields, Config::getAllowedFields()) ?? [];
-			$properties = self::filterCodes($rawProps, Config::getAllowedProperties()) ?? [];
+			// Свойства не режем жёстким allowlist модуля — список задаёт оператор / FieldCatalog.
+			$properties = is_array($rawProps)
+				? array_values(array_unique(array_filter(array_map(
+					static fn ($c) => trim((string)$c),
+					$rawProps
+				))))
+				: [];
 			$images = self::filterCodes($rawImages, Config::getAllowedImages()) ?? [];
 			$seo = self::filterCodes($rawSeo, Config::getAllowedSeo()) ?? [];
 		}

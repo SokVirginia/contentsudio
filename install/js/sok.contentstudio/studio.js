@@ -848,6 +848,12 @@
 				return 0;
 			});
 			const loading = ref(false);
+			/** Прелоадер «Выбрать все по фильтру». */
+			const selectingAllLoading = ref(false);
+			/** Прелоадер прогноза стоимости на шаге 2. */
+			const scopePreviewLoading = ref(false);
+			/** Пока true — первичная загрузка; кнопка «Новое задание» ждёт один стабильный флаг, без мигания loading. */
+			const booting = ref(true);
 			const error = ref('');
 			const info = ref('');
 			const sources = ref([]);
@@ -861,8 +867,10 @@
 			const pageSize = ref(20);
 			const q = ref('');
 			const includeSubsections = ref(true);
-			const selected = ref({});
+			/** Выбранные ID элементов/разделов (только отмеченные, без false-ключей). */
+			const selected = ref([]);
 			const selectAllPage = ref(false);
+			const selectedSet = computed(() => new Set(selected.value));
 
 			const sourceOptions = computed(() => {
 				const out = [];
@@ -1671,10 +1679,10 @@
 			const modelPresets = ref(DEFAULT_PRESETS.slice());
 			const modelTariffs = ref({ text: {}, image: {} });
 			const promptLimits = ref({
-				brief_chars: 2000,
-				hint_chars: 2000,
-				field_chars: 1200,
-				product_context_chars: 2500,
+				brief_chars: 5000,
+				hint_chars: 5000,
+				field_chars: 5000,
+				product_context_chars: 5000,
 			});
 			const historyUrl = '/bitrix/admin/sok.contentstudio_history.php?lang=' + encodeURIComponent(root.dataset.lang || 'ru');
 			const tariffsUrl = '/bitrix/admin/sok.contentstudio_tariffs.php?lang=' + encodeURIComponent(root.dataset.lang || 'ru');
@@ -1703,7 +1711,7 @@
 			});
 
 			function briefCharsLeft() {
-				const lim = Number(promptLimits.value.brief_chars || 2000);
+				const lim = Number(promptLimits.value.brief_chars || 5000);
 				return Math.max(0, lim - String(genPrompt.value || '').length);
 			}
 
@@ -1844,11 +1852,7 @@
 			const items = ref([]);
 			const currentItemId = ref(0);
 
-			const selectedIds = computed(() =>
-				Object.keys(selected.value)
-					.filter((id) => selected.value[id])
-					.map((id) => Number(id))
-			);
+			const selectedIds = computed(() => selected.value);
 
 			const currentItem = computed(() =>
 				items.value.find((i) => i.id === currentItemId.value) || null
@@ -2973,9 +2977,12 @@
 				return loadPickerList();
 			}
 
-			async function loadPickerList() {
+			async function loadPickerList(opts) {
 				if (!iblockId.value) return;
-				loading.value = true;
+				const silent = !!(opts && opts.silent);
+				// Не трогаем глобальный loading вне пикера / при silent-preload.
+				const showLoading = !silent && view.value === 'picker';
+				if (showLoading) loading.value = true;
 				error.value = '';
 				try {
 					const action = isSectionsMode.value ? 'section_list' : 'products';
@@ -2996,12 +3003,47 @@
 					const data = await api(ajaxUrl, sessid.value, action, payload, 'POST');
 					products.value = (data.data && data.data.items) || [];
 					total.value = (data.data && data.data.total) || 0;
-					selectAllPage.value = false;
+					syncSelectAllPage();
 				} catch (e) {
 					error.value = e.message;
 				} finally {
-					loading.value = false;
+					if (showLoading) loading.value = false;
 				}
+			}
+
+			const pickerReady = ref(false);
+			let pickerReadyPromise = null;
+
+			/** Каталог/разделы/товары нужны только в пикере — не блокируем список заданий. */
+			async function ensurePickerReady() {
+				if (pickerReady.value) return;
+				if (!iblockId.value && sources.value.length) {
+					iblockId.value = sources.value[0].id;
+				}
+				if (!iblockId.value) return;
+				if (pickerReadyPromise) {
+					await pickerReadyPromise;
+					return;
+				}
+				const showLoading = view.value === 'picker';
+				pickerReadyPromise = (async () => {
+					if (showLoading) loading.value = true;
+					try {
+						loadListColumnsFromStorage(iblockId.value);
+						try {
+							await loadFieldCatalog(true);
+						} catch (e) {
+							/* non-fatal */
+						}
+						await loadSections();
+						await loadPickerList({ silent: true });
+						pickerReady.value = true;
+					} finally {
+						if (showLoading) loading.value = false;
+						pickerReadyPromise = null;
+					}
+				})();
+				await pickerReadyPromise;
 			}
 
 			/** Children map parent_id -> id[] from flat sections tree. */
@@ -3036,28 +3078,49 @@
 				return out;
 			}
 
-			function mergeSelectedIds(ids) {
-				const map = Object.assign({}, selected.value);
+			function normalizeIdList(ids) {
+				const out = [];
+				const seen = {};
 				(ids || []).forEach((id) => {
 					const n = parseInt(id, 10) || 0;
-					if (n > 0) map[n] = true;
+					if (n > 0 && !seen[n]) {
+						seen[n] = true;
+						out.push(n);
+					}
 				});
-				selected.value = map;
+				return out;
+			}
+
+			function isSelected(id) {
+				return selectedSet.value.has(parseInt(id, 10) || 0);
+			}
+
+			function toggleSelected(id, on) {
+				const n = parseInt(id, 10) || 0;
+				if (n <= 0) return;
+				const set = new Set(selected.value);
+				if (on) set.add(n);
+				else set.delete(n);
+				selected.value = Array.from(set);
+				syncSelectAllPage();
+			}
+
+			function syncSelectAllPage() {
 				selectAllPage.value =
 					products.value.length > 0 &&
-					products.value.every((p) => !!map[p.id]);
+					products.value.every((p) => selectedSet.value.has(p.id));
+			}
+
+			function mergeSelectedIds(ids) {
+				const set = new Set(selected.value);
+				normalizeIdList(ids).forEach((id) => set.add(id));
+				selected.value = Array.from(set);
+				syncSelectAllPage();
 			}
 
 			function replaceSelectedIds(ids) {
-				const map = {};
-				(ids || []).forEach((id) => {
-					const n = parseInt(id, 10) || 0;
-					if (n > 0) map[n] = true;
-				});
-				selected.value = map;
-				selectAllPage.value =
-					products.value.length > 0 &&
-					products.value.every((p) => !!map[p.id]);
+				selected.value = normalizeIdList(ids);
+				syncSelectAllPage();
 			}
 
 			/** Current left-nav context: all sections OR sectionId + descendants. */
@@ -3073,7 +3136,7 @@
 			}
 
 			function clearSelection() {
-				selected.value = {};
+				selected.value = [];
 				selectAllPage.value = false;
 				info.value = 'Выбор снят';
 			}
@@ -3145,9 +3208,14 @@
 
 			function toggleAllPage() {
 				const on = selectAllPage.value;
+				const set = new Set(selected.value);
 				products.value.forEach((p) => {
-					selected.value[p.id] = on;
+					const id = parseInt(p.id, 10) || 0;
+					if (id <= 0) return;
+					if (on) set.add(id);
+					else set.delete(id);
 				});
+				selected.value = Array.from(set);
 			}
 
 			async function selectAllByFilter() {
@@ -3155,6 +3223,7 @@
 				if (isSectionsMode.value) {
 					return selectAllSectionsOnLevel();
 				}
+				selectingAllLoading.value = true;
 				loading.value = true;
 				error.value = '';
 				info.value = '';
@@ -3162,7 +3231,7 @@
 					const data = await api(
 						ajaxUrl,
 						sessid.value,
-						'products',
+						'product_ids',
 						{
 							iblock_id: iblockId.value,
 							section_id: sectionId.value || '',
@@ -3170,25 +3239,20 @@
 							page_size: 5000,
 							q: q.value,
 							filters: productFilterPayload(),
-							columns: productColumnsPayload(),
 							include_subsections: includeSubsections.value ? 'Y' : 'N',
 						},
 						'POST'
 					);
-					const map = {};
-					((data.data && data.data.items) || []).forEach((p) => {
-						map[p.id] = true;
-					});
-					selected.value = map;
-					selectAllPage.value =
-						products.value.length > 0 &&
-						products.value.every((p) => !!map[p.id]);
-					const n = Object.keys(map).length;
+					const ids = ((data.data && data.data.ids) || []).map((id) => parseInt(id, 10)).filter((id) => id > 0);
+					replaceSelectedIds(ids);
+					const n = ids.length;
+					const capped = !!(data.data && data.data.capped) || n >= 5000;
 					info.value =
-						'Выбрано по фильтру: ' + n + (n >= 5000 ? ' (лимит 5000)' : '');
+						'Выбрано по фильтру: ' + n + (capped ? ' (лимит 5000)' : '');
 				} catch (e) {
 					error.value = e.message;
 				} finally {
+					selectingAllLoading.value = false;
 					loading.value = false;
 				}
 			}
@@ -3196,6 +3260,7 @@
 			/** Sections on current nav level matching search/filter (same idea as elements «по фильтру»). */
 			async function selectAllSectionsOnLevel() {
 				if (!iblockId.value) return;
+				selectingAllLoading.value = true;
 				loading.value = true;
 				error.value = '';
 				info.value = '';
@@ -3203,7 +3268,7 @@
 					const data = await api(
 						ajaxUrl,
 						sessid.value,
-						'section_list',
+						'section_ids',
 						{
 							iblock_id: iblockId.value,
 							section_id: sectionId.value || '',
@@ -3211,18 +3276,19 @@
 							page_size: 5000,
 							q: q.value,
 							filters: productFilterPayload(),
-							columns: productColumnsPayload(),
 						},
 						'POST'
 					);
-					const ids = ((data.data && data.data.items) || []).map((p) => p.id);
+					const ids = ((data.data && data.data.ids) || []).map((id) => parseInt(id, 10)).filter((id) => id > 0);
 					replaceSelectedIds(ids);
 					const n = ids.length;
+					const capped = !!(data.data && data.data.capped) || n >= 5000;
 					info.value =
-						'Выбрано по фильтру: ' + n + (n >= 5000 ? ' (лимит 5000)' : '');
+						'Выбрано по фильтру: ' + n + (capped ? ' (лимит 5000)' : '');
 				} catch (e) {
 					error.value = e.message;
 				} finally {
+					selectingAllLoading.value = false;
 					loading.value = false;
 				}
 			}
@@ -3251,24 +3317,29 @@
 			async function refreshScopePreview() {
 				const ids = resolveSelectedIds();
 				if (!ids.length) {
+					scopePreviewLoading.value = false;
 					scopePreview.value = {
 						selected: 0,
 						included_count: 0,
 						excluded_count: 0,
 						excluded: [],
+						estimate: null,
 					};
 					return;
 				}
 				if (!genHasAny.value) {
 					// Without targets we cannot classify; show selection only.
+					scopePreviewLoading.value = false;
 					scopePreview.value = {
 						selected: ids.length,
 						included_count: 0,
 						excluded_count: 0,
 						excluded: [],
+						estimate: null,
 					};
 					return;
 				}
+				scopePreviewLoading.value = true;
 				try {
 					const data = await api(
 						ajaxUrl,
@@ -3297,6 +3368,8 @@
 				} catch (e) {
 					/* non-fatal — keep last known preview */
 					console.warn('preview_scope', e);
+				} finally {
+					scopePreviewLoading.value = false;
 				}
 			}
 
@@ -3307,11 +3380,7 @@
 					return;
 				}
 				if (!selectedIds.value.length && ids.length) {
-					const map = Object.assign({}, selected.value);
-					ids.forEach((id) => {
-						map[id] = true;
-					});
-					selected.value = map;
+					replaceSelectedIds(ids);
 				}
 				error.value = '';
 				step2Error.value = '';
@@ -3353,10 +3422,10 @@
 				view.value = 'picker';
 			}
 
-			function startNewJob() {
+			async function startNewJob() {
 				editingJobId.value = 0;
 				addingToJobId.value = 0;
-				selected.value = {};
+				selected.value = [];
 				selectedTargets.value = [];
 				genTitle.value = '';
 				genPrompt.value = '';
@@ -3373,12 +3442,18 @@
 				info.value = '';
 				error.value = '';
 				view.value = 'picker';
+				try {
+					await ensurePickerReady();
+				} catch (e) {
+					error.value = e.message;
+				}
 			}
 
 			function beginAddElements() {
 				if (!job.value || job.value.status !== 'draft') return;
 				addingToJobId.value = job.value.id;
-				selected.value = {};
+				selected.value = [];
+				selectAllPage.value = false;
 				info.value = isSectionsMode.value ? 'Отметьте разделы и нажмите «Добавить в задание».' : 'Отметьте элементы и нажмите «Добавить в задание».';
 				error.value = '';
 				view.value = 'picker';
@@ -4121,11 +4196,7 @@
 					selectedTargets.value = next;
 					await loadSections();
 					await loadProducts();
-					const map = {};
-					scopeIds.forEach((id) => {
-						map[id] = true;
-					});
-					selected.value = map;
+					replaceSelectedIds(scopeIds);
 					await refreshScopePreview();
 					const step = preferStep === 1 ? 1 : 2;
 					view.value = step === 1 ? 'picker' : 'setup';
@@ -5742,13 +5813,15 @@
 			async function onSourceContextChanged() {
 				if (suppressIblockWatch.value) return;
 				sectionId.value = 0;
-				selected.value = {};
+				selected.value = [];
+				selectAllPage.value = false;
 				page.value = 1;
 				filterRows.value = [];
 				filterDraft.value = [];
 				filterOpen.value = false;
 				fieldCatalogIblock.value = 0;
 				selectedTargets.value = [];
+				pickerReady.value = false;
 				loadListColumnsFromStorage(iblockId.value);
 				try {
 					await loadFieldCatalog(true);
@@ -5757,6 +5830,7 @@
 				}
 				await loadSections();
 				await loadPickerList();
+				pickerReady.value = true;
 			}
 
 			watch(
@@ -5809,7 +5883,10 @@
 			onMounted(async () => {
 				document.addEventListener('keydown', onStep2Keydown);
 				document.addEventListener('pointerdown', onDocPointerForJobMenu, true);
+				suppressIblockWatch.value = true;
 				try {
+					// Boot для списка заданий: config + источники + jobs.
+					// Пикер (fields/sections/products) — лениво в ensurePickerReady().
 					const cfg = await api(ajaxUrl, sessid.value, 'config');
 					if (cfg.config && cfg.config.sessid) {
 						sessid.value = cfg.config.sessid;
@@ -5821,27 +5898,13 @@
 					if (!iblockId.value && sources.value.length) {
 						iblockId.value = sources.value[0].id;
 					}
-					loadListColumnsFromStorage(iblockId.value);
-					try {
-						await loadFieldCatalog(true);
-					} catch (e) {
-						/* non-fatal */
-					}
-					await loadSections();
-					await loadProducts();
 
 					if (bootIds.length) {
-						const map = Object.assign({}, selected.value);
-						bootIds.forEach((id) => {
-							map[id] = true;
-						});
-						selected.value = map;
+						await ensurePickerReady();
+						replaceSelectedIds(bootIds);
 
-						const onPage = {};
-						products.value.forEach((p) => {
-							onPage[p.id] = true;
-						});
-						const missing = bootIds.filter((id) => !onPage[id]);
+						const onPage = new Set(products.value.map((p) => p.id));
+						const missing = bootIds.filter((id) => !onPage.has(id));
 						if (missing.length) {
 							error.value =
 								'Предвыбрано элементов: ' +
@@ -5849,11 +5912,20 @@
 								' (часть вне текущей страницы списка — задание возьмёт все ID из ссылки).';
 						}
 						view.value = 'picker';
-					} else {
+					} else if (view.value === 'jobs') {
 						await showJobs(true);
+					} else {
+						try {
+							await loadJobs();
+						} catch (e) {
+							/* list loads again on «К списку» */
+						}
 					}
 				} catch (e) {
 					error.value = e.message;
+				} finally {
+					suppressIblockWatch.value = false;
+					booting.value = false;
 				}
 			});
 
@@ -5884,6 +5956,7 @@
 			return {
 				view,
 				loading,
+				booting,
 				error,
 				info,
 				sources,
@@ -5909,6 +5982,8 @@
 				selected,
 				selectAllPage,
 				selectedIds,
+				isSelected,
+				toggleSelected,
 				listColumns,
 				listColumnsOpen,
 				listColumnsDraft,
@@ -6162,6 +6237,8 @@
 				refreshScopePreview,
 				scopePreview,
 				scopePreviewOpen,
+				scopePreviewLoading,
+				selectingAllLoading,
 				editingJobId,
 				addingToJobId,
 				canEditJobParams,
@@ -6244,6 +6321,11 @@
 		},
 		template: `
 		<div class="sok-cs-root">
+			<div v-if="booting" class="sok-cs-boot-screen" role="status" aria-live="polite">
+				<div class="sok-cs-wait-spinner" aria-hidden="true"></div>
+				<p>Загрузка Контент-студии…</p>
+			</div>
+			<template v-else>
 			<teleport to="#sok-cs-title-wallet-slot" :disabled="!hasTitleWalletSlot">
 				<button
 					type="button"
@@ -6297,7 +6379,7 @@
 								<cs-icon name="search" :size="14"></cs-icon>
 								<input type="search" v-model="jobsQuery" placeholder="Поиск по названию или #id" autocomplete="off">
 							</label>
-							<button type="button" class="sok-cs-btn sok-cs-btn-primary" :disabled="loading" @click="startNewJob"><cs-icon name="plus"></cs-icon> Новое задание</button>
+							<button type="button" class="sok-cs-btn sok-cs-btn-primary" @click="startNewJob"><cs-icon name="plus"></cs-icon> Новое задание</button>
 						</template>
 					</div>
 				</div>
@@ -6462,10 +6544,14 @@
 						<button
 							type="button"
 							class="sok-cs-btn"
-							:disabled="loading || (isSectionsMode ? !sections.length && !total : !total)"
+							:class="{ 'is-loading': selectingAllLoading }"
+							:disabled="loading || selectingAllLoading || (isSectionsMode ? !sections.length && !total : !total)"
 							@click="selectAllByFilter"
 							:title="isSectionsMode ? 'Выбрать все разделы по текущему фильтру и уровню навигации' : 'Выбрать все элементы по текущему фильтру и разделу'"
-						>Выбрать все по фильтру</button>
+						>
+							<span v-if="selectingAllLoading" class="sok-cs-btn-spinner" aria-hidden="true"></span>
+							{{ selectingAllLoading ? 'Выбираем…' : 'Выбрать все по фильтру' }}
+						</button>
 						<button
 							type="button"
 							class="sok-cs-btn"
@@ -6572,7 +6658,7 @@
 						</thead>
 						<tbody>
 							<tr v-for="p in products" :key="p.id">
-								<td class="sok-cs-col-check"><input type="checkbox" v-model="selected[p.id]"></td>
+								<td class="sok-cs-col-check"><input type="checkbox" :checked="isSelected(p.id)" @change="toggleSelected(p.id, $event.target.checked)"></td>
 								<td v-for="col in listColumns" :key="'td'+p.id+col.id" :data-col="col.id" :style="listColStyle(col, false)">
 									<template v-if="col.id === 'photo' || col.data_type === 'image' || col.group === 'image'">
 										<button
@@ -7779,13 +7865,13 @@
 										class="sok-cs-textarea"
 										v-model="genPrompt"
 										rows="4"
-										:maxlength="promptLimits.brief_chars || 2000"
+										:maxlength="promptLimits.brief_chars || 5000"
 										placeholder="Общее задание для всех выбранных полей. Переменные вставляйте кнопкой «Вставить переменную»."
 										@focus="markPromptTarget('brief', $event)"
 										@input="refreshScopePreview"
 									></textarea>
 									<div class="sok-cs-brief-meta">
-										<span class="sok-cs-muted">Осталось {{ briefCharsLeft() }} из {{ promptLimits.brief_chars || 2000 }} символов (после подстановки переменных длина тоже ограничивается)</span>
+										<span class="sok-cs-muted">Осталось {{ briefCharsLeft() }} из {{ promptLimits.brief_chars || 5000 }} символов (после подстановки переменных длина тоже ограничивается)</span>
 									</div>
 									<p
 										v-if="briefEmptyWarning"
@@ -8161,14 +8247,21 @@
 						<div
 							class="sok-cs-side-card sok-cs-estimate-card"
 							:class="{
-								'is-ready': !!(scopePreview.estimate && genHasAny && scopePreview.estimate.sufficient_balance && !scopePreview.estimate.error),
-								'is-insufficient': !!(scopePreview.estimate && genHasAny && (scopePreview.estimate.error || !scopePreview.estimate.sufficient_balance))
+								'is-ready': !!(scopePreview.estimate && genHasAny && !scopePreviewLoading && scopePreview.estimate.sufficient_balance && !scopePreview.estimate.error),
+								'is-insufficient': !!(scopePreview.estimate && genHasAny && !scopePreviewLoading && (scopePreview.estimate.error || !scopePreview.estimate.sufficient_balance)),
+								'is-loading': scopePreviewLoading
 							}"
 						>
 							<div class="sok-cs-side-card-head">
 								<h3 class="sok-cs-side-card-title">Прогноз стоимости генерации</h3>
 							</div>
-							<template v-if="scopePreview.estimate && scopePreview.estimate.error && genHasAny">
+							<template v-if="scopePreviewLoading">
+								<p class="sok-cs-estimate-loading">
+									<span class="sok-cs-inline-spinner" aria-hidden="true"></span>
+									Считаем прогноз…
+								</p>
+							</template>
+							<template v-else-if="scopePreview.estimate && scopePreview.estimate.error && genHasAny">
 								<p class="sok-cs-estimate-note sok-cs-estimate-err">{{ scopePreview.estimate.error }}</p>
 								<button type="button" class="sok-cs-disclosure" style="margin-top:6px" @click="openTariffs">
 									<span class="sok-cs-disclosure-mark" aria-hidden="true">→</span>
@@ -8694,6 +8787,7 @@
 				</div>
 			</div>
 
+			</template>
 		</div>
 		`,
 	}).mount('#sok-cs-app');

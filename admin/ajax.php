@@ -82,9 +82,21 @@ try {
 			$iblockId = (int)($input['iblock_id'] ?? 0);
 			sokCsJson(['ok' => true, 'data' => CatalogApi::getProducts($iblockId, $input)]);
 
+		case 'product_ids':
+			$iblockId = (int)($input['iblock_id'] ?? 0);
+			$input['page'] = 1;
+			$input['page_size'] = min(5000, max(1, (int)($input['page_size'] ?? 5000)));
+			sokCsJson(['ok' => true, 'data' => CatalogApi::listElementIds($iblockId, $input)]);
+
 		case 'section_list':
 			$iblockId = (int)($input['iblock_id'] ?? 0);
 			sokCsJson(['ok' => true, 'data' => CatalogApi::getSectionList($iblockId, $input)]);
+
+		case 'section_ids':
+			$iblockId = (int)($input['iblock_id'] ?? 0);
+			$input['page'] = 1;
+			$input['page_size'] = min(5000, max(1, (int)($input['page_size'] ?? 5000)));
+			sokCsJson(['ok' => true, 'data' => CatalogApi::listSectionIds($iblockId, $input)]);
 
 		case 'section_scope_count':
 			$iblockId = (int)($input['iblock_id'] ?? 0);
@@ -472,9 +484,6 @@ try {
 			}
 			if (array_key_exists('proxy', $input)) {
 				$overrides['proxy'] = (string)$input['proxy'];
-			}
-			if (!empty($input['base_url'])) {
-				$overrides['base_url'] = (string)$input['base_url'];
 			}
 			$models = AiHttpClient::getModels($force, $overrides);
 			sokCsJson([

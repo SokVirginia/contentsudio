@@ -90,51 +90,55 @@ class CatalogApi
 		return $out;
 	}
 
+	/**
+	 * Only element IDs for «Выбрать все по фильтру» (без карточек/свойств).
+	 *
+	 * @return array{ids:int[],total:int,page:int,page_size:int,capped:bool}
+	 */
+	public static function listElementIds(int $iblockId, array $params): array
+	{
+		$empty = ['ids' => [], 'total' => 0, 'page' => 1, 'page_size' => 20, 'capped' => false];
+		if (!Config::isIblockAllowed($iblockId) || !Loader::includeModule('iblock')) {
+			return $empty;
+		}
+
+		$ctx = self::buildElementListContext($iblockId, $params);
+		$total = (int)\CIBlockElement::GetList([], $ctx['filter'], []);
+		$ids = [];
+		$res = \CIBlockElement::GetList(
+			['SORT' => 'ASC', 'ID' => 'DESC'],
+			$ctx['filter'],
+			false,
+			['nPageSize' => $ctx['page_size'], 'iNumPage' => $ctx['page']],
+			['ID']
+		);
+		while ($row = $res->Fetch()) {
+			$id = (int)($row['ID'] ?? 0);
+			if ($id > 0) {
+				$ids[] = $id;
+			}
+		}
+
+		return [
+			'ids' => $ids,
+			'total' => $total,
+			'page' => $ctx['page'],
+			'page_size' => $ctx['page_size'],
+			'capped' => $total > count($ids),
+		];
+	}
+
 	public static function getProducts(int $iblockId, array $params): array
 	{
 		if (!Config::isIblockAllowed($iblockId) || !Loader::includeModule('iblock')) {
 			return ['items' => [], 'total' => 0, 'page' => 1, 'page_size' => 20];
 		}
 
-		$page = max(1, (int)($params['page'] ?? 1));
-		$pageSize = min(5000, max(1, (int)($params['page_size'] ?? 20)));
-		$sectionId = (int)($params['section_id'] ?? 0);
-		$q = trim((string)($params['q'] ?? ''));
-		$includeSubsections = !isset($params['include_subsections'])
-			|| $params['include_subsections'] === true
-			|| $params['include_subsections'] === 1
-			|| $params['include_subsections'] === '1'
-			|| $params['include_subsections'] === 'Y'
-			|| $params['include_subsections'] === 'y'
-			|| $params['include_subsections'] === 'true';
-
-		$filters = self::normalizeFilters($params);
-		$extraCodes = self::normalizeColumnCodes($params['columns'] ?? null);
-		$propCodes = self::propertyCodesNeeded($iblockId, $filters, $extraCodes);
-
-		$hasActiveFilter = false;
-		foreach ($filters as $row) {
-			if (($row['field'] ?? '') === 'ACTIVE') {
-				$hasActiveFilter = true;
-				break;
-			}
-		}
-
-		$filter = [
-			'IBLOCK_ID' => $iblockId,
-			'CHECK_PERMISSIONS' => 'N',
-		];
-		if (!$hasActiveFilter) {
-			// Show both active and inactive elements in Content Studio unless filtered explicitly
-		}
-		if ($sectionId > 0) {
-			$filter['SECTION_ID'] = $sectionId;
-			$filter['INCLUDE_SUBSECTIONS'] = $includeSubsections ? 'Y' : 'N';
-		}
-		if ($q !== '') {
-			$filter['%NAME'] = $q;
-		}
-		self::applyFiltersToBitrix($filter, $filters);
+		$ctx = self::buildElementListContext($iblockId, $params);
+		$page = $ctx['page'];
+		$pageSize = $ctx['page_size'];
+		$filter = $ctx['filter'];
+		$propCodes = $ctx['prop_codes'];
 
 		$select = [
 			'ID',
@@ -261,8 +265,50 @@ class CatalogApi
 
 		$params['page'] = 1;
 		$params['page_size'] = 5000;
-		$data = self::getProducts($iblockId, $params);
-		return array_map(static fn($i) => (int)$i['id'], $data['items']);
+		$data = self::listElementIds($iblockId, $params);
+		return array_values(array_map('intval', (array)($data['ids'] ?? [])));
+	}
+
+	/**
+	 * @return array{filter:array,page:int,page_size:int,prop_codes:string[]}
+	 */
+	protected static function buildElementListContext(int $iblockId, array $params): array
+	{
+		$page = max(1, (int)($params['page'] ?? 1));
+		$pageSize = min(5000, max(1, (int)($params['page_size'] ?? 20)));
+		$sectionId = (int)($params['section_id'] ?? 0);
+		$q = trim((string)($params['q'] ?? ''));
+		$includeSubsections = !isset($params['include_subsections'])
+			|| $params['include_subsections'] === true
+			|| $params['include_subsections'] === 1
+			|| $params['include_subsections'] === '1'
+			|| $params['include_subsections'] === 'Y'
+			|| $params['include_subsections'] === 'y'
+			|| $params['include_subsections'] === 'true';
+
+		$filters = self::normalizeFilters($params);
+		$extraCodes = self::normalizeColumnCodes($params['columns'] ?? null);
+		$propCodes = self::propertyCodesNeeded($iblockId, $filters, $extraCodes);
+
+		$filter = [
+			'IBLOCK_ID' => $iblockId,
+			'CHECK_PERMISSIONS' => 'N',
+		];
+		if ($sectionId > 0) {
+			$filter['SECTION_ID'] = $sectionId;
+			$filter['INCLUDE_SUBSECTIONS'] = $includeSubsections ? 'Y' : 'N';
+		}
+		if ($q !== '') {
+			$filter['%NAME'] = $q;
+		}
+		self::applyFiltersToBitrix($filter, $filters);
+
+		return [
+			'filter' => $filter,
+			'page' => $page,
+			'page_size' => $pageSize,
+			'prop_codes' => $propCodes,
+		];
 	}
 
 	/**
@@ -463,6 +509,71 @@ class CatalogApi
 	 *
 	 * @return int[]
 	 */
+	/**
+	 * Only section IDs for «Выбрать все по фильтру» (без описаний/картинок).
+	 *
+	 * @return array{ids:int[],total:int,page:int,page_size:int,capped:bool}
+	 */
+	public static function listSectionIds(int $iblockId, array $params): array
+	{
+		$empty = ['ids' => [], 'total' => 0, 'page' => 1, 'page_size' => 20, 'capped' => false];
+		if (!Config::isIblockAllowed($iblockId) || !Loader::includeModule('iblock')) {
+			return $empty;
+		}
+
+		$page = max(1, (int)($params['page'] ?? 1));
+		$pageSize = min(5000, max(1, (int)($params['page_size'] ?? 20)));
+		$parentId = (int)($params['section_id'] ?? $params['parent_id'] ?? 0);
+		$q = trim((string)($params['q'] ?? ''));
+
+		$filter = [
+			'IBLOCK_ID' => $iblockId,
+			'CHECK_PERMISSIONS' => 'N',
+		];
+		if ($parentId > 0) {
+			$filter['SECTION_ID'] = $parentId;
+		} else {
+			$filter['SECTION_ID'] = false;
+		}
+		if ($q !== '') {
+			$filter['%NAME'] = $q;
+		}
+		$filters = self::normalizeFilters($params);
+		self::applySectionFiltersToBitrix($filter, $filters);
+
+		$select = ['ID'];
+		foreach ($filters as $row) {
+			$field = (string)($row['field'] ?? '');
+			if ($field !== '' && strncmp($field, 'UF_', 3) === 0 && !in_array($field, $select, true)) {
+				$select[] = $field;
+			}
+		}
+
+		$ids = [];
+		$res = \CIBlockSection::GetList(
+			['SORT' => 'ASC', 'NAME' => 'ASC', 'ID' => 'ASC'],
+			$filter,
+			false,
+			$select,
+			['nPageSize' => $pageSize, 'iNumPage' => $page]
+		);
+		$total = (int)($res->NavRecordCount ?? 0);
+		while ($row = $res->Fetch()) {
+			$id = (int)($row['ID'] ?? 0);
+			if ($id > 0) {
+				$ids[] = $id;
+			}
+		}
+
+		return [
+			'ids' => $ids,
+			'total' => $total,
+			'page' => $page,
+			'page_size' => $pageSize,
+			'capped' => $total > count($ids),
+		];
+	}
+
 	public static function resolveSectionIds(int $iblockId, array $params): array
 	{
 		$mode = (string)($params['selection_mode'] ?? 'ids');
@@ -473,8 +584,8 @@ class CatalogApi
 
 		$params['page'] = 1;
 		$params['page_size'] = 5000;
-		$data = self::getSectionList($iblockId, $params);
-		return array_map(static fn($i) => (int)$i['id'], $data['items']);
+		$data = self::listSectionIds($iblockId, $params);
+		return array_values(array_map('intval', (array)($data['ids'] ?? [])));
 	}
 
 	/**

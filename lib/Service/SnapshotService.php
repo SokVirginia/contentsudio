@@ -6,7 +6,7 @@ use Bitrix\Main\Loader;
 class SnapshotService
 {
 	/**
-	 * @param string[]|null $propertyCodes null = module default allowlist
+	 * @param string[]|null $propertyCodes null = no properties (caller should pass target codes)
 	 * @param string[] $imageCodes element picture fields and/or file property codes
 	 */
 	public static function capture(
