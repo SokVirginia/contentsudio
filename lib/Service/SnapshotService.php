@@ -9,11 +9,15 @@ class SnapshotService
 	 * @param string[]|null $propertyCodes null = no properties (caller should pass target codes)
 	 * @param string[] $imageCodes element picture fields and/or file property codes
 	 */
+	/**
+	 * @param array{load_seo?:bool} $options load_seo=false пропускает InheritedProperty (для classify/estimate)
+	 */
 	public static function capture(
 		int $iblockId,
 		int $elementId,
 		?array $propertyCodes = null,
-		?array $imageCodes = null
+		?array $imageCodes = null,
+		array $options = []
 	): ?array {
 		if (!Loader::includeModule('iblock')) {
 			return null;
@@ -106,16 +110,19 @@ class SnapshotService
 		foreach (Config::getAllowedSeo() as $code) {
 			$seo[$code] = '';
 		}
-		try {
-			$iprop = new \Bitrix\Iblock\InheritedProperty\ElementTemplates($iblockId, $elementId);
-			$stored = $iprop->get();
-			foreach ($seo as $code => $_) {
-				if (isset($stored[$code]['TEMPLATE'])) {
-					$seo[$code] = (string)$stored[$code]['TEMPLATE'];
+		$loadSeo = !array_key_exists('load_seo', $options) || !empty($options['load_seo']);
+		if ($loadSeo) {
+			try {
+				$iprop = new \Bitrix\Iblock\InheritedProperty\ElementTemplates($iblockId, $elementId);
+				$stored = $iprop->get();
+				foreach ($seo as $code => $_) {
+					if (isset($stored[$code]['TEMPLATE'])) {
+						$seo[$code] = (string)$stored[$code]['TEMPLATE'];
+					}
 				}
+			} catch (\Throwable $e) {
+				// SEO optional if IPROPERTY API unavailable
 			}
-		} catch (\Throwable $e) {
-			// SEO optional if IPROPERTY API unavailable
 		}
 
 		return [

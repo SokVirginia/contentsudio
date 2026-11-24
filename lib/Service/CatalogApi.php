@@ -264,7 +264,7 @@ class CatalogApi
 		}
 
 		$params['page'] = 1;
-		$params['page_size'] = 5000;
+		$params['page_size'] = Config::getLimitSelectMax();
 		$data = self::listElementIds($iblockId, $params);
 		return array_values(array_map('intval', (array)($data['ids'] ?? [])));
 	}
@@ -275,7 +275,7 @@ class CatalogApi
 	protected static function buildElementListContext(int $iblockId, array $params): array
 	{
 		$page = max(1, (int)($params['page'] ?? 1));
-		$pageSize = min(5000, max(1, (int)($params['page_size'] ?? 20)));
+		$pageSize = min(Config::getLimitSelectMax(), max(1, (int)($params['page_size'] ?? 20)));
 		$sectionId = (int)($params['section_id'] ?? 0);
 		$q = trim((string)($params['q'] ?? ''));
 		$includeSubsections = !isset($params['include_subsections'])
@@ -324,7 +324,7 @@ class CatalogApi
 		}
 
 		$page = max(1, (int)($params['page'] ?? 1));
-		$pageSize = min(5000, max(1, (int)($params['page_size'] ?? 20)));
+		$pageSize = min(Config::getLimitSelectMax(), max(1, (int)($params['page_size'] ?? 20)));
 		$parentId = (int)($params['section_id'] ?? $params['parent_id'] ?? 0);
 		$q = trim((string)($params['q'] ?? ''));
 
@@ -522,7 +522,7 @@ class CatalogApi
 		}
 
 		$page = max(1, (int)($params['page'] ?? 1));
-		$pageSize = min(5000, max(1, (int)($params['page_size'] ?? 20)));
+		$pageSize = min(Config::getLimitSelectMax(), max(1, (int)($params['page_size'] ?? 20)));
 		$parentId = (int)($params['section_id'] ?? $params['parent_id'] ?? 0);
 		$q = trim((string)($params['q'] ?? ''));
 
@@ -583,7 +583,7 @@ class CatalogApi
 		}
 
 		$params['page'] = 1;
-		$params['page_size'] = 5000;
+		$params['page_size'] = Config::getLimitSelectMax();
 		$data = self::listSectionIds($iblockId, $params);
 		return array_values(array_map('intval', (array)($data['ids'] ?? [])));
 	}

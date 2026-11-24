@@ -386,6 +386,15 @@ class Config
 		return max(500, min(20000, (int)Option::get(self::MODULE_ID, 'LIMIT_PRODUCT_CONTEXT_CHARS', '5000')));
 	}
 
+	/**
+	 * Макс. элементов/разделов в одном задании (шаг 1 и выборка ID).
+	 * По умолчанию 5000; админ может поднять, если сервер магазина тянет больший объём.
+	 */
+	public static function getLimitSelectMax(): int
+	{
+		return max(1, min(50000, (int)Option::get(self::MODULE_ID, 'LIMIT_SELECT_MAX', '5000')));
+	}
+
 	public static function getNormTokensName(): int
 	{
 		return max(10, (int)Option::get(self::MODULE_ID, 'NORM_TOKENS_NAME', '40'));

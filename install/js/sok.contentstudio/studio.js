@@ -1683,7 +1683,29 @@
 				hint_chars: 5000,
 				field_chars: 5000,
 				product_context_chars: 5000,
+				select_max: 5000,
 			});
+			function selectMaxLimit() {
+				const n = parseInt(promptLimits.value.select_max, 10);
+				return n > 0 ? n : 5000;
+			}
+
+			function selectLimitNoun() {
+				return isSectionsMode.value ? 'разделов' : 'элементов';
+			}
+
+			/** Обрезает список ID до лимита задания; при обрезке пишет info. */
+			function clampIdsToSelectMax(ids, announce) {
+				const lim = selectMaxLimit();
+				const list = normalizeIdList(ids);
+				if (list.length <= lim) return list;
+				if (announce !== false) {
+					info.value =
+						'Лимит задания: не больше ' + lim + ' ' + selectLimitNoun() +
+						'. Взято первых ' + lim + '.';
+				}
+				return list.slice(0, lim);
+			}
 			const historyUrl = '/bitrix/admin/sok.contentstudio_history.php?lang=' + encodeURIComponent(root.dataset.lang || 'ru');
 			const tariffsUrl = '/bitrix/admin/sok.contentstudio_tariffs.php?lang=' + encodeURIComponent(root.dataset.lang || 'ru');
 
@@ -3101,8 +3123,16 @@
 				const n = parseInt(id, 10) || 0;
 				if (n <= 0) return;
 				const set = new Set(selected.value);
-				if (on) set.add(n);
-				else set.delete(n);
+				if (on) {
+					if (!set.has(n) && set.size >= selectMaxLimit()) {
+						info.value =
+							'Лимит задания: не больше ' + selectMaxLimit() + ' ' + selectLimitNoun();
+						return;
+					}
+					set.add(n);
+				} else {
+					set.delete(n);
+				}
 				selected.value = Array.from(set);
 				syncSelectAllPage();
 			}
@@ -3115,13 +3145,26 @@
 
 			function mergeSelectedIds(ids) {
 				const set = new Set(selected.value);
-				normalizeIdList(ids).forEach((id) => set.add(id));
+				const lim = selectMaxLimit();
+				let capped = false;
+				normalizeIdList(ids).forEach((id) => {
+					if (set.has(id)) return;
+					if (set.size >= lim) {
+						capped = true;
+						return;
+					}
+					set.add(id);
+				});
 				selected.value = Array.from(set);
+				if (capped) {
+					info.value =
+						'Лимит задания: не больше ' + lim + ' ' + selectLimitNoun();
+				}
 				syncSelectAllPage();
 			}
 
 			function replaceSelectedIds(ids) {
-				selected.value = normalizeIdList(ids);
+				selected.value = clampIdsToSelectMax(ids, true);
 				syncSelectAllPage();
 			}
 
@@ -3130,11 +3173,15 @@
 				if (!iblockId.value) return;
 				const root = sectionId.value || 0;
 				const ids = collectSectionSubtreeIds(root);
+				const before = ids.length;
 				replaceSelectedIds(ids);
-				info.value =
-					root > 0
-						? 'Выбрано дерево раздела: ' + ids.length
-						: 'Выбраны все разделы: ' + ids.length;
+				const taken = selected.value.length;
+				if (before <= selectMaxLimit()) {
+					info.value =
+						root > 0
+							? 'Выбрано дерево раздела: ' + taken
+							: 'Выбраны все разделы: ' + taken;
+				}
 			}
 
 			function clearSelection() {
@@ -3211,13 +3258,28 @@
 			function toggleAllPage() {
 				const on = selectAllPage.value;
 				const set = new Set(selected.value);
+				const lim = selectMaxLimit();
+				let capped = false;
 				products.value.forEach((p) => {
 					const id = parseInt(p.id, 10) || 0;
 					if (id <= 0) return;
-					if (on) set.add(id);
-					else set.delete(id);
+					if (on) {
+						if (set.has(id)) return;
+						if (set.size >= lim) {
+							capped = true;
+							return;
+						}
+						set.add(id);
+					} else {
+						set.delete(id);
+					}
 				});
 				selected.value = Array.from(set);
+				if (capped) {
+					info.value =
+						'Лимит задания: не больше ' + lim + ' ' + selectLimitNoun();
+					syncSelectAllPage();
+				}
 			}
 
 			async function selectAllByFilter() {
@@ -3230,6 +3292,7 @@
 				error.value = '';
 				info.value = '';
 				try {
+					const lim = selectMaxLimit();
 					const data = await api(
 						ajaxUrl,
 						sessid.value,
@@ -3238,7 +3301,7 @@
 							iblock_id: iblockId.value,
 							section_id: sectionId.value || '',
 							page: 1,
-							page_size: 5000,
+							page_size: lim,
 							q: q.value,
 							filters: productFilterPayload(),
 							include_subsections: includeSubsections.value ? 'Y' : 'N',
@@ -3248,9 +3311,10 @@
 					const ids = ((data.data && data.data.ids) || []).map((id) => parseInt(id, 10)).filter((id) => id > 0);
 					replaceSelectedIds(ids);
 					const n = ids.length;
-					const capped = !!(data.data && data.data.capped) || n >= 5000;
+					const capped = !!(data.data && data.data.capped) || n >= lim;
 					info.value =
-						'Выбрано по фильтру: ' + n + (capped ? ' (лимит 5000)' : '');
+						'Выбрано по фильтру: ' + n +
+						(capped ? ' (лимит задания ' + lim + ')' : '');
 				} catch (e) {
 					error.value = e.message;
 				} finally {
@@ -3267,6 +3331,7 @@
 				error.value = '';
 				info.value = '';
 				try {
+					const lim = selectMaxLimit();
 					const data = await api(
 						ajaxUrl,
 						sessid.value,
@@ -3275,7 +3340,7 @@
 							iblock_id: iblockId.value,
 							section_id: sectionId.value || '',
 							page: 1,
-							page_size: 5000,
+							page_size: lim,
 							q: q.value,
 							filters: productFilterPayload(),
 						},
@@ -3284,9 +3349,10 @@
 					const ids = ((data.data && data.data.ids) || []).map((id) => parseInt(id, 10)).filter((id) => id > 0);
 					replaceSelectedIds(ids);
 					const n = ids.length;
-					const capped = !!(data.data && data.data.capped) || n >= 5000;
+					const capped = !!(data.data && data.data.capped) || n >= lim;
 					info.value =
-						'Выбрано по фильтру: ' + n + (capped ? ' (лимит 5000)' : '');
+						'Выбрано по фильтру: ' + n +
+						(capped ? ' (лимит задания ' + lim + ')' : '');
 				} catch (e) {
 					error.value = e.message;
 				} finally {

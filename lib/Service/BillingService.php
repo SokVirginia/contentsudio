@@ -13,6 +13,8 @@ class BillingService
 	public const OPT_LEDGER = 'WALLET_JOB_LEDGER_JSON';
 	public const OPT_ACCOUNT_CACHE = 'SERVICE_ACCOUNT_CACHE_JSON';
 	public const ACCOUNT_CACHE_TTL = 20;
+	/** Совпадает с max items у POST /v1/billing/quote на cs.sok24.ru. */
+	public const QUOTE_ITEMS_CHUNK = 5000;
 
 	/** @var string */
 	protected static $serviceError = '';
@@ -47,6 +49,7 @@ class BillingService
 				'hint_chars' => Config::getLimitHintChars(),
 				'field_chars' => Config::getLimitFieldChars(),
 				'product_context_chars' => Config::getLimitProductContextChars(),
+				'select_max' => Config::getLimitSelectMax(),
 			],
 			'service_error' => self::$serviceError !== '' ? self::$serviceError : null,
 		];
@@ -66,145 +69,99 @@ class BillingService
 	}
 
 	/**
-	 * Estimate generation cost in RUB for a list of element IDs with given targets (token model).
+	 * Прогноз по списку ID: один анализ + компактный quote (группы × count), без N строк на сервис.
 	 *
-	 * @param int $iblockId
-	 * @param int[] $includedElementIds
-	 * @param array $targets
-	 * @return array
+	 * @param int[] $elementIds
 	 */
-	public static function estimateScope(int $iblockId, array $includedElementIds, array $targets): array
+	public static function estimateScope(int $iblockId, array $elementIds, array $targets): array
 	{
-		$targets = JobService::hydrateTargets($targets);
-		$onlyEmpty = !empty($targets['options']['only_empty']);
-		$fieldList = (array)($targets['fields'] ?? []);
-		$propList = (array)($targets['properties'] ?? []);
-		$imageList = (array)($targets['images'] ?? []);
-		$seoList = (array)($targets['seo'] ?? []);
-		$options = is_array($targets['options'] ?? null) ? $targets['options'] : [];
-		$mainPrompt = (string)($targets['prompt'] ?? '');
+		$analysis = JobService::analyzeScope($iblockId, $elementIds, $targets);
+		return self::estimateFromAnalysis($analysis);
+	}
 
-		$hasTextOrPropsSelected = !empty($fieldList) || !empty($propList) || !empty($seoList);
-		$hasImagesSelected = !empty($imageList);
+	/**
+	 * @param array $analysis результат JobService::analyzeScope
+	 */
+	public static function estimateFromAnalysis(array $analysis): array
+	{
+		$options = is_array($analysis['options'] ?? null) ? $analysis['options'] : [];
+		$fieldList = array_values(array_map('strval', (array)($analysis['field_list'] ?? [])));
+		$propList = array_values(array_map('strval', (array)($analysis['prop_list'] ?? [])));
+		$seoList = array_values(array_map('strval', (array)($analysis['seo_list'] ?? [])));
+		$propCount = count($propList);
+		$textCount = max(0, (int)($analysis['text_count'] ?? 0));
+		$imageGroups = is_array($analysis['image_groups'] ?? null) ? $analysis['image_groups'] : [];
+		$mainPrompt = (string)($analysis['main_prompt'] ?? '');
+		$sampleBefore = is_array($analysis['sample_before'] ?? null) ? $analysis['sample_before'] : null;
 
-		$textItems = 0;
-		$imageItems = 0;
-		$quoteItems = [];
-		$needsTextModel = false;
-		$sampleItem = null;
-
-		$entityType = JobService::normalizeEntityType((string)($targets['entity_type'] ?? 'elements'));
+		$imgOpts = is_array($options['images'] ?? null) ? $options['images'] : [];
+		$checkRealism = array_key_exists('check_realism', $imgOpts) ? !empty($imgOpts['check_realism']) : false;
+		$modelText = trim((string)($options['model_text'] ?? Config::getDefaultTextModel())) ?: Config::getDefaultTextModel();
 		$modelImage = trim((string)($options['model_image'] ?? Config::getDefaultImageModel())) ?: Config::getDefaultImageModel();
 
-		foreach ($includedElementIds as $elementId) {
-			$elementId = (int)$elementId;
-			if ($elementId <= 0) {
-				continue;
-			}
+		$imageItems = 0;
+		foreach ($imageGroups as $group) {
+			$imageItems += max(0, (int)($group['count'] ?? 0));
+		}
 
-			$before = $entityType === 'sections'
-				? SnapshotService::captureSection($iblockId, $elementId, $propList, $imageList)
-				: SnapshotService::capture($iblockId, $elementId, $propList, $imageList);
-			if (!$before) {
-				continue;
-			}
-
-			$needText = false;
-			$needImage = false;
-			$fieldsForItem = $fieldList;
-			$propsForItem = $propList;
-			$imagesForItem = $imageList;
-			$seoForItem = $seoList;
-
-			if ($onlyEmpty) {
-				$fieldsForItem = [];
-				foreach ($fieldList as $code) {
-					if (trim((string)($before['fields'][$code] ?? '')) === '') {
-						$fieldsForItem[] = $code;
-					}
-				}
-				$propsForItem = [];
-				foreach ($propList as $code) {
-					$val = $before['properties'][$code] ?? '';
-					if (trim(is_scalar($val) ? (string)$val : '') === '') {
-						$propsForItem[] = $code;
-					}
-				}
-				$seoForItem = [];
-				foreach ($seoList as $code) {
-					if (trim((string)($before['seo'][$code] ?? '')) === '') {
-						$seoForItem[] = $code;
-					}
-				}
-				$imagesForItem = [];
-				$imageModes = is_array($options['images']['modes'] ?? null) ? $options['images']['modes'] : [];
-				foreach ($imageList as $code) {
-					$editMode = ((string)($imageModes[(string)$code] ?? 'new') === 'edit');
-					$img = $before['images'][$code] ?? null;
-					$has = is_array($img) && (!empty($img['id']) || !empty($img['src']) || !empty($img['tmp']));
-					if ($editMode) {
-						if ($has) {
-							$imagesForItem[] = $code;
-						}
-						continue;
-					}
-					if (!$has) {
-						$imagesForItem[] = $code;
-					}
-				}
-				$needText = $fieldsForItem || $propsForItem || $seoForItem;
-				$needImage = (bool)$imagesForItem;
-			} else {
-				$needText = $hasTextOrPropsSelected;
-				$needImage = $hasImagesSelected;
-			}
-
-			if (!$needText && !$needImage) {
-				continue;
-			}
-
-			$itemEst = self::estimateOneItem(
+		$promptChars = 0;
+		$sampleItem = null;
+		$textFields = array_values(array_merge($fieldList, $seoList));
+		if ($textCount > 0 && ($textFields || $propList)) {
+			$before = $sampleBefore ?: [
+				'fields' => ['NAME' => 'Sample', 'DETAIL_TEXT' => '', 'PREVIEW_TEXT' => ''],
+				'properties' => [],
+				'images' => [],
+				'seo' => [],
+			];
+			$sampleItem = self::estimateOneItem(
 				$before,
-				$needText ? array_merge($fieldsForItem, $seoForItem) : [],
-				$needText ? $propsForItem : [],
-				$needImage ? $imagesForItem : [],
+				$textFields,
+				$propList,
+				[],
 				$mainPrompt,
 				$options
 			);
+			$promptChars = (int)($sampleItem['prompt_chars'] ?? 0);
+		}
 
-			$calls = $needImage ? self::forecastImageCalls($imagesForItem, $options, $modelImage) : [];
-			$imageCalls = count($calls);
-			$quoteItem = [
-				'prompt_chars' => (int)($itemEst['prompt_chars'] ?? 0),
-				'fields' => array_values(array_map('strval', (array)($itemEst['fields'] ?? []))),
-				'properties' => (int)($itemEst['properties'] ?? 0),
+		$quoteItems = [];
+		if ($textCount > 0 && ($textFields || $propCount > 0)) {
+			$row = [
+				'count' => $textCount,
+				'prompt_chars' => $promptChars,
+				'fields' => $textFields,
+				'properties' => $propCount,
 				'images' => 0,
-				'realism' => !empty($itemEst['check_realism']),
+				'realism' => false,
 			];
 			$maxPreview = isset($options['max_preview_chars']) ? (int)$options['max_preview_chars'] : 0;
 			if ($maxPreview > 0) {
-				$quoteItem['max_preview_chars'] = $maxPreview;
+				$row['max_preview_chars'] = $maxPreview;
 			}
-			self::pushForecastItems($quoteItems, $quoteItem, $calls);
-			if ($needText) {
-				$textItems++;
+			$quoteItems[] = $row;
+		}
+		foreach ($imageGroups as $group) {
+			$cnt = max(0, (int)($group['count'] ?? 0));
+			if ($cnt <= 0) {
+				continue;
 			}
-			if ($needText || !empty($quoteItem['realism'])) {
-				$needsTextModel = true;
-			}
-			if ($needImage) {
-				$imageItems += $imageCalls;
-			}
-			if ($sampleItem === null) {
-				$sampleItem = $itemEst;
-			}
+			$quoteItems[] = [
+				'count' => $cnt,
+				'prompt_chars' => 0,
+				'fields' => [],
+				'properties' => 0,
+				'images' => 1,
+				'image_quality' => (string)($group['quality'] ?? 'medium'),
+				'image_size' => (string)($group['size'] ?? '1024x1024'),
+				'realism' => $checkRealism,
+			];
 		}
 
-		$modelText = trim((string)($options['model_text'] ?? Config::getDefaultTextModel())) ?: Config::getDefaultTextModel();
-		$modelImage = trim((string)($options['model_image'] ?? Config::getDefaultImageModel())) ?: Config::getDefaultImageModel();
+		$needsTextModel = $textCount > 0 || ($checkRealism && $imageItems > 0);
 		$base = [
-			'billable_items' => $textItems + $imageItems,
-			'text_items' => $textItems,
+			'billable_items' => $textCount + $imageItems,
+			'text_items' => $textCount,
 			'image_items' => $imageItems,
 			'model_text' => $modelText,
 			'model_image' => $modelImage,
@@ -245,9 +202,7 @@ class BillingService
 			];
 		}
 
-		$payload = [
-			'items' => $quoteItems,
-		];
+		$payload = ['items' => $quoteItems];
 		if ($needsTextModel) {
 			$payload['model_text'] = $modelText;
 		}
@@ -285,18 +240,18 @@ class BillingService
 			];
 		}
 
-		$base['tokens_in'] = (int)($quote['tokens_in'] ?? 0);
-		$base['tokens_out'] = (int)($quote['tokens_out'] ?? 0);
-
 		$totalRub = round((float)$quote['total_rub'], 2);
 		$availableRub = round((float)($quote['available_rub'] ?? 0), 2);
 		$sufficient = array_key_exists('sufficient', $quote)
 			? !empty($quote['sufficient'])
 			: ($availableRub + 0.0001 >= $totalRub);
 
+		$base['tokens_in'] = (int)($quote['tokens_in'] ?? 0);
+		$base['tokens_out'] = (int)($quote['tokens_out'] ?? 0);
+
 		return $base + [
-			'text_rub' => round((float)$quote['text_rub'], 2),
-			'images_rub' => round((float)$quote['images_rub'], 2),
+			'text_rub' => round((float)($quote['text_rub'] ?? 0), 2),
+			'images_rub' => round((float)($quote['images_rub'] ?? 0), 2),
 			'total_rub' => $totalRub,
 			'reserve_rub' => $totalRub,
 			'sufficient_balance' => $sufficient,

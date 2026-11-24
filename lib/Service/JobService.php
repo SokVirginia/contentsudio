@@ -120,52 +120,194 @@ class JobService
 	 */
 	public static function classifyScope(int $iblockId, array $elementIds, array $targets): array
 	{
+		$analysis = self::analyzeScope($iblockId, $elementIds, $targets);
+		return [
+			'included' => $analysis['included'],
+			'excluded' => $analysis['excluded'],
+		];
+	}
+
+	/**
+	 * Один проход по ID: included/excluded + счётчики для компактного прогноза.
+	 *
+	 * @return array{
+	 *   included:int[],
+	 *   excluded:list<array{id:int,name:string,reason:string}>,
+	 *   text_count:int,
+	 *   image_groups:array<string,array{quality:string,size:string,count:int}>,
+	 *   sample_before:?array,
+	 *   field_list:string[],
+	 *   prop_list:string[],
+	 *   seo_list:string[],
+	 *   options:array,
+	 *   main_prompt:string,
+	 *   entity_type:string
+	 * }
+	 */
+	public static function analyzeScope(int $iblockId, array $elementIds, array $targets): array
+	{
 		$entityType = self::normalizeEntityType(
 			(string)($targets['entity_type'] ?? ($targets['options']['entity_type'] ?? 'elements'))
 		);
 		$targets = self::normalizeTargets($targets, $iblockId, $entityType);
 		$elementIds = array_values(array_unique(array_filter(array_map('intval', $elementIds))));
 		$onlyEmpty = !empty($targets['options']['only_empty']);
+		$options = is_array($targets['options'] ?? null) ? $targets['options'] : [];
+		$fieldList = array_values(array_map('strval', (array)($targets['fields'] ?? [])));
+		$propList = array_values(array_map('strval', (array)($targets['properties'] ?? [])));
+		$imageList = array_values(array_map('strval', (array)($targets['images'] ?? [])));
+		$seoList = array_values(array_map('strval', (array)($targets['seo'] ?? [])));
+		$hasTextOrProps = $fieldList || $propList || $seoList;
+		$hasImages = (bool)$imageList;
+		$modelImage = trim((string)($options['model_image'] ?? Config::getDefaultImageModel())) ?: Config::getDefaultImageModel();
+		$loadSeo = (bool)$seoList;
+		$snapOpts = ['load_seo' => $loadSeo];
+
 		$included = [];
 		$excluded = [];
+		$textCount = 0;
+		$imageGroups = [];
+		$sampleBefore = null;
 
-		foreach ($elementIds as $elementId) {
-			$before = $entityType === 'sections'
-				? SnapshotService::captureSection(
-					$iblockId,
-					$elementId,
-					$targets['properties'] ?? [],
-					$targets['images'] ?? []
-				)
-				: SnapshotService::capture(
-					$iblockId,
-					$elementId,
-					$targets['properties'] ?? [],
-					$targets['images'] ?? []
-				);
-			$name = $before
-				? (string)($before['fields']['NAME'] ?? ('#' . $elementId))
-				: ('#' . $elementId);
+		$addImageCalls = static function (array $codes) use (&$imageGroups, $options, $modelImage): void {
+			foreach (BillingService::forecastImageCalls($codes, $options, $modelImage) as $call) {
+				$size = (string)($call['size'] ?? '1024x1024');
+				$quality = (string)($call['quality'] ?? 'medium');
+				$key = $quality . '|' . $size;
+				if (!isset($imageGroups[$key])) {
+					$imageGroups[$key] = ['quality' => $quality, 'size' => $size, 'count' => 0];
+				}
+				$imageGroups[$key]['count']++;
+			}
+		};
 
-			if (!$before) {
+		if (!$onlyEmpty) {
+			$included = $elementIds;
+			$n = count($elementIds);
+			if ($hasTextOrProps) {
+				$textCount = $n;
+			}
+			if ($hasImages && $n > 0) {
+				foreach (BillingService::forecastImageCalls($imageList, $options, $modelImage) as $call) {
+					$size = (string)($call['size'] ?? '1024x1024');
+					$quality = (string)($call['quality'] ?? 'medium');
+					$key = $quality . '|' . $size;
+					if (!isset($imageGroups[$key])) {
+						$imageGroups[$key] = [
+							'quality' => $quality,
+							'size' => $size,
+							'count' => 0,
+						];
+					}
+					$imageGroups[$key]['count'] += $n;
+				}
+			}
+			if ($elementIds) {
+				$firstId = (int)$elementIds[0];
+				$sampleBefore = $entityType === 'sections'
+					? SnapshotService::captureSection($iblockId, $firstId, $propList, $imageList)
+					: SnapshotService::capture($iblockId, $firstId, $propList, $imageList, $snapOpts);
+			}
+		} else {
+			foreach ($elementIds as $elementId) {
+				$before = $entityType === 'sections'
+					? SnapshotService::captureSection($iblockId, $elementId, $propList, $imageList)
+					: SnapshotService::capture($iblockId, $elementId, $propList, $imageList, $snapOpts);
+				$name = $before
+					? (string)($before['fields']['NAME'] ?? ('#' . $elementId))
+					: ('#' . $elementId);
+
+				if (!$before) {
+					$included[] = $elementId;
+					if ($hasTextOrProps) {
+						$textCount++;
+					}
+					if ($hasImages) {
+						$addImageCalls($imageList);
+					}
+					continue;
+				}
+
+				if (!self::hasEmptyTarget($before, $targets)) {
+					$excluded[] = [
+						'id' => $elementId,
+						'name' => $name,
+						'reason' => 'already_filled',
+					];
+					continue;
+				}
+
 				$included[] = $elementId;
-				continue;
-			}
 
-			if ($onlyEmpty && !self::hasEmptyTarget($before, $targets)) {
-				$excluded[] = [
-					'id' => $elementId,
-					'name' => $name,
-					'reason' => 'already_filled',
-				];
-				continue;
+				$fieldsForItem = [];
+				foreach ($fieldList as $code) {
+					if (trim((string)($before['fields'][$code] ?? '')) === '') {
+						$fieldsForItem[] = $code;
+					}
+				}
+				$propsForItem = [];
+				foreach ($propList as $code) {
+					$val = $before['properties'][$code] ?? '';
+					if (trim(is_scalar($val) ? (string)$val : '') === '') {
+						$propsForItem[] = $code;
+					}
+				}
+				$seoForItem = [];
+				foreach ($seoList as $code) {
+					if (trim((string)($before['seo'][$code] ?? '')) === '') {
+						$seoForItem[] = $code;
+					}
+				}
+				$imagesForItem = [];
+				$imageModes = is_array($options['images']['modes'] ?? null) ? $options['images']['modes'] : [];
+				foreach ($imageList as $code) {
+					$editMode = ((string)($imageModes[(string)$code] ?? 'new') === 'edit');
+					$img = $before['images'][$code] ?? null;
+					$has = is_array($img) && (!empty($img['id']) || !empty($img['src']) || !empty($img['tmp']));
+					if ($editMode) {
+						if ($has) {
+							$imagesForItem[] = $code;
+						}
+						continue;
+					}
+					if (!$has) {
+						$imagesForItem[] = $code;
+					}
+				}
+
+				$needText = $fieldsForItem || $propsForItem || $seoForItem;
+				$needImage = (bool)$imagesForItem;
+				if ($needText) {
+					$textCount++;
+					if ($sampleBefore === null) {
+						$sampleBefore = $before;
+					}
+				}
+				if ($needImage) {
+					$addImageCalls($imagesForItem);
+				}
 			}
-			$included[] = $elementId;
+		}
+
+		if ($sampleBefore === null && $included && $hasTextOrProps) {
+			$firstId = (int)$included[0];
+			$sampleBefore = $entityType === 'sections'
+				? SnapshotService::captureSection($iblockId, $firstId, $propList, $imageList)
+				: SnapshotService::capture($iblockId, $firstId, $propList, $imageList, $snapOpts);
 		}
 
 		return [
 			'included' => $included,
 			'excluded' => $excluded,
+			'text_count' => $textCount,
+			'image_groups' => $imageGroups,
+			'sample_before' => $sampleBefore,
+			'field_list' => $fieldList,
+			'prop_list' => $propList,
+			'seo_list' => $seoList,
+			'options' => $options,
+			'main_prompt' => (string)($targets['prompt'] ?? ''),
+			'entity_type' => $entityType,
 		];
 	}
 
@@ -295,6 +437,13 @@ class JobService
 				$entityType === 'sections'
 					? 'Укажите инфоблок и разделы'
 					: 'Укажите инфоблок и элементы'
+			);
+		}
+		$selectMax = Config::getLimitSelectMax();
+		if (count($elementIds) > $selectMax) {
+			throw new \InvalidArgumentException(
+				'В одном задании можно обработать не больше ' . $selectMax . ' '
+				. ($entityType === 'sections' ? 'разделов' : 'элементов')
 			);
 		}
 		if (!Config::isIblockAllowed($iblockId)) {
@@ -527,6 +676,17 @@ class JobService
 		$newIds = array_values(array_filter($elementIds, static function ($id) use ($existing) {
 			return empty($existing[$id]);
 		}));
+		$selectMax = Config::getLimitSelectMax();
+		$wouldTotal = count($existing) + count($newIds);
+		if ($wouldTotal > $selectMax) {
+			$room = max(0, $selectMax - count($existing));
+			if ($room <= 0) {
+				throw new \InvalidArgumentException(
+					'В задании уже максимум элементов для обработки (' . $selectMax . ')'
+				);
+			}
+			$newIds = array_slice($newIds, 0, $room);
+		}
 		$classified = self::classifyScope($iblockId, $newIds, $targets);
 		$excludedMap = [];
 		foreach ($classified['excluded'] as $ex) {

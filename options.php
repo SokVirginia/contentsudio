@@ -40,6 +40,11 @@ if ($request->isPost() && check_bitrix_sessid()) {
 	}
 	$postedIds = array_values(array_unique(array_filter(array_map('intval', $postedIds))));
 	Option::set($module_id, 'IBLOCK_IDS', implode(',', $postedIds));
+	$selectMax = (int)$request->getPost('LIMIT_SELECT_MAX');
+	if ($selectMax <= 0) {
+		$selectMax = 5000;
+	}
+	Option::set($module_id, 'LIMIT_SELECT_MAX', (string)max(1, min(50000, $selectMax)));
 	Option::set($module_id, 'SERVICE_API_KEY', trim((string)$request->getPost('SERVICE_API_KEY')));
 	Option::delete($module_id, ['name' => 'OPENAI_MODELS_CACHE_JSON']);
 	if (class_exists(BillingService::class)) {
@@ -51,6 +56,7 @@ if ($request->isPost() && check_bitrix_sessid()) {
 
 $selectedIds = Config::getIblockIds();
 $selectedMap = array_fill_keys($selectedIds, true);
+$selectMax = Config::getLimitSelectMax();
 $serviceKey = Config::getServiceApiKey();
 $historyUrl = '/bitrix/admin/sok.contentstudio_history.php?lang=' . LANGUAGE_ID;
 $tariffsUrl = '/bitrix/admin/sok.contentstudio_tariffs.php?lang=' . LANGUAGE_ID;
@@ -95,6 +101,14 @@ $tabControl->Begin();
 				<button type="button" class="adm-btn" onclick="document.querySelectorAll('input[name=\'IBLOCK_IDS[]\']').forEach(function(el){el.checked=true;})">Выбрать все</button>
 				<button type="button" class="adm-btn" onclick="document.querySelectorAll('input[name=\'IBLOCK_IDS[]\']').forEach(function(el){el.checked=false;})">Снять все</button>
 			</div>
+		</td>
+	</tr>
+	<tr>
+		<td width="40%" valign="top"><?= Loc::getMessage('SOK_CS_OPT_SELECT_MAX') ?>:<br>
+			<small><?= Loc::getMessage('SOK_CS_OPT_SELECT_MAX_HINT') ?></small>
+		</td>
+		<td width="60%">
+			<input type="number" name="LIMIT_SELECT_MAX" value="<?= (int)$selectMax ?>" min="1" max="50000" step="1" style="width:140px;">
 		</td>
 	</tr>
 

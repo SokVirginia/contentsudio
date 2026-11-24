@@ -84,8 +84,9 @@ try {
 
 		case 'product_ids':
 			$iblockId = (int)($input['iblock_id'] ?? 0);
+			$selectMax = Config::getLimitSelectMax();
 			$input['page'] = 1;
-			$input['page_size'] = min(5000, max(1, (int)($input['page_size'] ?? 5000)));
+			$input['page_size'] = min($selectMax, max(1, (int)($input['page_size'] ?? $selectMax)));
 			sokCsJson(['ok' => true, 'data' => CatalogApi::listElementIds($iblockId, $input)]);
 
 		case 'section_list':
@@ -94,8 +95,9 @@ try {
 
 		case 'section_ids':
 			$iblockId = (int)($input['iblock_id'] ?? 0);
+			$selectMax = Config::getLimitSelectMax();
 			$input['page'] = 1;
-			$input['page_size'] = min(5000, max(1, (int)($input['page_size'] ?? 5000)));
+			$input['page_size'] = min($selectMax, max(1, (int)($input['page_size'] ?? $selectMax)));
 			sokCsJson(['ok' => true, 'data' => CatalogApi::listSectionIds($iblockId, $input)]);
 
 		case 'section_scope_count':
@@ -147,15 +149,15 @@ try {
 			$ids = $entityType === 'sections'
 				? CatalogApi::resolveSectionIds($iblockId, $input)
 				: CatalogApi::resolveElementIds($iblockId, $input);
-			$classified = JobService::classifyScope($iblockId, $ids, $targets);
-			$estimate = BillingService::estimateScope($iblockId, $classified['included'], $targets);
+			$analysis = JobService::analyzeScope($iblockId, $ids, $targets);
+			$estimate = BillingService::estimateFromAnalysis($analysis);
 			sokCsJson([
 				'ok' => true,
 				'selected' => count($ids),
-				'included' => $classified['included'],
-				'excluded' => $classified['excluded'],
-				'included_count' => count($classified['included']),
-				'excluded_count' => count($classified['excluded']),
+				'included' => $analysis['included'],
+				'excluded' => $analysis['excluded'],
+				'included_count' => count($analysis['included']),
+				'excluded_count' => count($analysis['excluded']),
 				'estimate' => $estimate,
 				'entity_type' => $entityType,
 			]);
@@ -462,6 +464,7 @@ try {
 						'hint_chars' => Config::getLimitHintChars(),
 						'field_chars' => Config::getLimitFieldChars(),
 						'product_context_chars' => Config::getLimitProductContextChars(),
+						'select_max' => Config::getLimitSelectMax(),
 					],
 					'prompt_eval_enabled' => false,
 					'stub_template' => Config::getStubPreviewTemplate(),
