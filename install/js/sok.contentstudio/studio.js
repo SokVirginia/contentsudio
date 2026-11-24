@@ -2737,6 +2737,7 @@
 				const next = mergePromptBody(promptBodyForTarget(target), body, mode);
 				setPromptBodyForTarget(target, next);
 				templatesOpen.value = false;
+				scheduleScopePreview();
 			}
 
 			function markPromptTarget(target, evt) {
@@ -2808,6 +2809,7 @@
 					setFieldPrompt(code, insertInto(cur, token, el));
 				}
 				promptVarsOpen.value = false;
+				scheduleScopePreview();
 			}
 
 			function openSaveTemplate(target) {
@@ -3314,6 +3316,8 @@
 				return 'Задание №' + nextJobNumber();
 			}
 
+			let scopePreviewTimer = null;
+
 			async function refreshScopePreview() {
 				const ids = resolveSelectedIds();
 				if (!ids.length) {
@@ -3350,6 +3354,8 @@
 							entity_type: entityType.value,
 							selection_mode: 'ids',
 							ids: ids,
+							title: genTitle.value,
+							prompt: genPrompt.value,
 							fields: genFieldCodes.value,
 							properties: genPropertyCodes.value,
 							images: genImageCodes.value,
@@ -3371,6 +3377,39 @@
 				} finally {
 					scopePreviewLoading.value = false;
 				}
+			}
+
+			async function flushScopePreview() {
+				if (scopePreviewTimer) {
+					clearTimeout(scopePreviewTimer);
+					scopePreviewTimer = null;
+				}
+				await refreshScopePreview();
+			}
+
+			/** Перед запуском/пробой: актуальный прогноз с текущим брифом; false — старт отменён. */
+			async function ensureEstimateBeforeStart() {
+				await flushScopePreview();
+				const preview = scopePreview.value || {};
+				const est = preview.estimate || null;
+				if (genOptions.value.only_empty && !(preview.included_count > 0)) {
+					step2Error.value = isSectionsMode.value
+						? 'Нет разделов с пустыми полями для обработки'
+						: 'Нет элементов с пустыми полями для обработки';
+					return false;
+				}
+				if (est && est.error) {
+					step2Error.value = String(est.error);
+					return false;
+				}
+				if (est && est.sufficient_balance === false) {
+					const available =
+						est.available_rub != null ? est.available_rub : wallet.value.available;
+					step2Error.value =
+						'Недостаточно средств (доступно ' + formatRub(available) + ')';
+					return false;
+				}
+				return true;
 			}
 
 			async function openStep2() {
@@ -3846,6 +3885,9 @@
 				error.value = '';
 				info.value = '';
 				try {
+					if (!(await ensureEstimateBeforeStart())) {
+						return;
+					}
 					const saved = await api(
 						ajaxUrl,
 						sessid.value,
@@ -3996,6 +4038,9 @@
 				step2Error.value = '';
 				error.value = '';
 				try {
+					if (!(await ensureEstimateBeforeStart())) {
+						return;
+					}
 					const saved = await api(
 						ajaxUrl,
 						sessid.value,
@@ -5840,13 +5885,18 @@
 				}
 			);
 
-			let scopePreviewTimer = null;
-			function scheduleScopePreview() {
+			function scheduleScopePreview(delayMs) {
 				if (view.value !== 'setup') return;
 				if (scopePreviewTimer) clearTimeout(scopePreviewTimer);
+				const ms = typeof delayMs === 'number' ? delayMs : 350;
 				scopePreviewTimer = setTimeout(() => {
 					refreshScopePreview();
-				}, 250);
+				}, ms);
+			}
+
+			/** Пересчёт прогноза после правки промпта: на blur, не на каждый символ. */
+			function onPromptEdited() {
+				scheduleScopePreview(0);
 			}
 
 			watch(
@@ -5864,7 +5914,6 @@
 					genFieldCodes.value.join(','),
 					genPropertyCodes.value.join(','),
 					genImageCodes.value.join(','),
-					String(genPrompt.value || '').length,
 				],
 				() => scheduleScopePreview()
 			);
@@ -6235,6 +6284,7 @@
 				testSingleFromStep2,
 				backToStep2FromTest,
 				refreshScopePreview,
+				onPromptEdited,
 				scopePreview,
 				scopePreviewOpen,
 				scopePreviewLoading,
@@ -7868,7 +7918,7 @@
 										:maxlength="promptLimits.brief_chars || 5000"
 										placeholder="Общее задание для всех выбранных полей. Переменные вставляйте кнопкой «Вставить переменную»."
 										@focus="markPromptTarget('brief', $event)"
-										@input="refreshScopePreview"
+										@blur="onPromptEdited"
 									></textarea>
 									<div class="sok-cs-brief-meta">
 										<span class="sok-cs-muted">Осталось {{ briefCharsLeft() }} из {{ promptLimits.brief_chars || 5000 }} символов (после подстановки переменных длина тоже ограничивается)</span>
@@ -7902,7 +7952,7 @@
 														<button type="button" class="sok-cs-link" :disabled="loading || !(genOptions.prompts.text || '').trim()" @click="openSaveTemplate('text')">Сохранить как шаблон</button>
 													</div>
 												</div>
-												<textarea class="sok-cs-textarea" rows="2" v-model="genOptions.prompts.text" placeholder="Уточнение для всех текстовых полей" @focus="markPromptTarget('text', $event)"></textarea>
+												<textarea class="sok-cs-textarea" rows="2" v-model="genOptions.prompts.text" placeholder="Уточнение для всех текстовых полей" @focus="markPromptTarget('text', $event)" @blur="onPromptEdited"></textarea>
 												<template v-if="hasPreviewTextTarget">
 													<span class="sok-cs-mini-label" style="margin-top:10px;display:block">Макс. длина анонса, символов</span>
 													<input
@@ -7925,7 +7975,7 @@
 														<button type="button" class="sok-cs-link" :disabled="loading || !(genOptions.prompts.properties || '').trim()" @click="openSaveTemplate('properties')">Сохранить как шаблон</button>
 													</div>
 												</div>
-												<textarea class="sok-cs-textarea" rows="2" v-model="genOptions.prompts.properties" placeholder="Уточнение для всех свойств" @focus="markPromptTarget('properties', $event)"></textarea>
+												<textarea class="sok-cs-textarea" rows="2" v-model="genOptions.prompts.properties" placeholder="Уточнение для всех свойств" @focus="markPromptTarget('properties', $event)" @blur="onPromptEdited"></textarea>
 											</div>
 											<div v-if="showTypeImageHints" class="sok-cs-hint-block">
 												<div class="sok-cs-label-row" style="margin-bottom:6px">
@@ -7936,7 +7986,7 @@
 														<button type="button" class="sok-cs-link" :disabled="loading || !(genOptions.prompts.images || '').trim()" @click="openSaveTemplate('images')">Сохранить как шаблон</button>
 													</div>
 												</div>
-												<textarea class="sok-cs-textarea" rows="2" v-model="genOptions.prompts.images" placeholder="Уточнение для всех фото" @focus="markPromptTarget('images', $event)"></textarea>
+												<textarea class="sok-cs-textarea" rows="2" v-model="genOptions.prompts.images" placeholder="Уточнение для всех фото" @focus="markPromptTarget('images', $event)" @blur="onPromptEdited"></textarea>
 												<div class="sok-cs-help-heading" style="margin:10px 0 6px">
 													<span class="sok-cs-mini-label" style="margin:0">Размер</span>
 													<cs-help-tip label="Справка по размеру изображений" :wide="true">
@@ -8045,6 +8095,7 @@
 													:value="(genOptions.prompts.by_code||{})[t.code] || ''"
 													@input="setFieldPrompt(t.code, $event.target.value)"
 													@focus="markPromptTarget('field:' + t.code, $event)"
+													@blur="onPromptEdited"
 													:placeholder="t.group==='image' && imageFieldMode(t.code)==='edit' ? 'Например: убери фон, оставь объект на белом' : ('Уточнение только для ' + (t.name || t.code) + '. Пусто = только общий бриф.')"
 												></textarea>
 												<div v-if="isHtmlTarget(t)" class="sok-cs-hint-block" style="margin-top:10px">
