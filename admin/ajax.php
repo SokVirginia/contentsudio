@@ -152,6 +152,10 @@ try {
 			$analysis = JobService::analyzeScope($iblockId, $ids, $targets);
 			$estimate = BillingService::estimateFromAnalysis($analysis);
 			$excluded = is_array($analysis['excluded'] ?? null) ? $analysis['excluded'] : [];
+			$imageCount = 0;
+			foreach ((array)($analysis['image_groups'] ?? []) as $group) {
+				$imageCount += max(0, (int)($group['count'] ?? 0));
+			}
 			// UI нужен только count + короткий список; полный included[] на 5k+ раздувает ответ.
 			sokCsJson([
 				'ok' => true,
@@ -160,6 +164,8 @@ try {
 				'excluded' => array_slice($excluded, 0, 100),
 				'included_count' => count($analysis['included'] ?? []),
 				'excluded_count' => count($excluded),
+				'work_text_count' => (int)($analysis['text_count'] ?? 0),
+				'work_image_count' => $imageCount,
 				'estimate' => $estimate,
 				'entity_type' => $entityType,
 			]);

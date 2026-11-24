@@ -763,7 +763,21 @@
 				selected: 0,
 				included_count: 0,
 				excluded_count: 0,
+				work_text_count: 0,
+				work_image_count: 0,
 				excluded: [],
+			});
+			const scopeWorkSummary = computed(() => {
+				const parts = [];
+				const textN = Number(scopePreview.value.work_text_count) || 0;
+				const imgN = Number(scopePreview.value.work_image_count) || 0;
+				if (hasTextTargets.value || hasPropTargets.value) {
+					parts.push('текст ' + textN);
+				}
+				if (hasImageTargets.value) {
+					parts.push('фото ' + imgN);
+				}
+				return parts.join(' · ');
 			});
 			const scopePreviewOpen = ref(false);
 			const jobParamsOpen = ref(false);
@@ -3392,6 +3406,8 @@
 						selected: 0,
 						included_count: 0,
 						excluded_count: 0,
+						work_text_count: 0,
+						work_image_count: 0,
 						excluded: [],
 						estimate: null,
 					};
@@ -3404,6 +3420,8 @@
 						selected: ids.length,
 						included_count: 0,
 						excluded_count: 0,
+						work_text_count: 0,
+						work_image_count: 0,
 						excluded: [],
 						estimate: null,
 					};
@@ -3434,6 +3452,8 @@
 						selected: data.selected || ids.length,
 						included_count: data.included_count || 0,
 						excluded_count: data.excluded_count || 0,
+						work_text_count: data.work_text_count || 0,
+						work_image_count: data.work_image_count || 0,
 						excluded: data.excluded || [],
 						estimate: data.estimate || null,
 					};
@@ -6353,6 +6373,7 @@
 				scheduleScopePreview,
 				onPromptEdited,
 				scopePreview,
+				scopeWorkSummary,
 				scopePreviewOpen,
 				scopePreviewLoading,
 				selectingAllLoading,
@@ -7886,12 +7907,18 @@
 								<p class="sok-cs-modal-summary">
 									Выбрано: <b>{{ selectedIds.length }}</b>
 									· в обработку: <b>{{ scopePreview.included_count }}</b>
-									· не в обработке: <b>{{ scopePreview.excluded_count }}</b>
+									· без изменений: <b>{{ scopePreview.excluded_count }}</b>
+									<template v-if="scopeWorkSummary">
+										· генерация: <b>{{ scopeWorkSummary }}</b>
+									</template>
 									<button type="button" class="sok-cs-link" :disabled="loading || !canGoJobStep1" @click="closeStep2">Изменить состав</button>
+								</p>
+								<p v-if="genOptions.only_empty" class="sok-cs-muted" style="margin:6px 0 0">
+									«Только пустые»: элемент в обработке, если пуста хотя бы одна выбранная цель. Объём генерации (текст/фото) считает только реально пустые поля.
 								</p>
 								<p v-if="scopePreview.excluded_count" class="sok-cs-muted" style="margin:6px 0 0">
 									<button type="button" class="sok-cs-link" @click="scopePreviewOpen=!scopePreviewOpen">
-										{{ scopePreviewOpen ? '▾' : '▸' }} Список не в обработке ({{ scopePreview.excluded_count }})
+										{{ scopePreviewOpen ? '▾' : '▸' }} Список без изменений ({{ scopePreview.excluded_count }})
 									</button>
 								</p>
 								<ul v-if="scopePreviewOpen && scopePreview.excluded && scopePreview.excluded.length" class="sok-cs-wait-hints" style="margin-top:8px">
