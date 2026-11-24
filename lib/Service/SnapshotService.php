@@ -210,13 +210,17 @@ class SnapshotService
 			);
 			$chunkProps = [];
 			if ($propFetchCodes) {
-				\CIBlockElement::GetPropertyValuesArray(
-					$chunkProps,
-					$iblockId,
-					['ID' => $chunk],
-					['CODE' => $propFetchCodes],
-					['USE_PROPERTY_ID' => 'N', 'PROPERTY_FIELDS' => ['VALUE', 'VALUE_ENUM', 'PROPERTY_TYPE']]
-				);
+				try {
+					\CIBlockElement::GetPropertyValuesArray(
+						$chunkProps,
+						$iblockId,
+						['ID' => $chunk],
+						['CODE' => $propFetchCodes],
+						['USE_PROPERTY_ID' => 'N']
+					);
+				} catch (\Throwable $e) {
+					$chunkProps = [];
+				}
 			}
 			while ($f = $res->Fetch()) {
 				$id = (int)($f['ID'] ?? 0);

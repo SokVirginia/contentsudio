@@ -151,13 +151,15 @@ try {
 				: CatalogApi::resolveElementIds($iblockId, $input);
 			$analysis = JobService::analyzeScope($iblockId, $ids, $targets);
 			$estimate = BillingService::estimateFromAnalysis($analysis);
+			$excluded = is_array($analysis['excluded'] ?? null) ? $analysis['excluded'] : [];
+			// UI нужен только count + короткий список; полный included[] на 5k+ раздувает ответ.
 			sokCsJson([
 				'ok' => true,
 				'selected' => count($ids),
-				'included' => $analysis['included'],
-				'excluded' => $analysis['excluded'],
-				'included_count' => count($analysis['included']),
-				'excluded_count' => count($analysis['excluded']),
+				'included' => [],
+				'excluded' => array_slice($excluded, 0, 100),
+				'included_count' => count($analysis['included'] ?? []),
+				'excluded_count' => count($excluded),
 				'estimate' => $estimate,
 				'entity_type' => $entityType,
 			]);

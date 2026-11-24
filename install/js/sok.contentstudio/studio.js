@@ -6350,6 +6350,7 @@
 				testSingleFromStep2,
 				backToStep2FromTest,
 				refreshScopePreview,
+				scheduleScopePreview,
 				onPromptEdited,
 				scopePreview,
 				scopePreviewOpen,
@@ -7963,7 +7964,7 @@
 										>Убрать картинку анонса из целей</button>
 									</div>
 									<label class="sok-cs-check sok-cs-targets-only-empty">
-										<input type="checkbox" v-model="genOptions.only_empty">
+										<input type="checkbox" v-model="genOptions.only_empty" @change="scheduleScopePreview(0)">
 										<span><b>Только пустые поля</b> — заполненные поля обновляться не будут</span>
 									</label>
 								</section>
