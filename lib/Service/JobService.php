@@ -209,10 +209,23 @@ class JobService
 					: SnapshotService::capture($iblockId, $firstId, $propList, $imageList, $snapOpts);
 			}
 		} else {
+			// SEO templates нельзя надёжно батчить — оставляем поэлементный capture.
+			$useBatch = !$seoList;
+			$peekMap = [];
+			if ($useBatch) {
+				$peekMap = $entityType === 'sections'
+					? SnapshotService::batchPeekSections($iblockId, $elementIds, $fieldList, $propList, $imageList)
+					: SnapshotService::batchPeekElements($iblockId, $elementIds, $fieldList, $propList, $imageList);
+			}
+
 			foreach ($elementIds as $elementId) {
-				$before = $entityType === 'sections'
-					? SnapshotService::captureSection($iblockId, $elementId, $propList, $imageList)
-					: SnapshotService::capture($iblockId, $elementId, $propList, $imageList, $snapOpts);
+				if ($useBatch) {
+					$before = $peekMap[$elementId] ?? null;
+				} else {
+					$before = $entityType === 'sections'
+						? SnapshotService::captureSection($iblockId, $elementId, $propList, $imageList)
+						: SnapshotService::capture($iblockId, $elementId, $propList, $imageList, $snapOpts);
+				}
 				$name = $before
 					? (string)($before['fields']['NAME'] ?? ('#' . $elementId))
 					: ('#' . $elementId);

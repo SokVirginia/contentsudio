@@ -148,6 +148,287 @@ class SnapshotService
 	}
 
 	/**
+	 * Пакетный лёгкий peek для only_empty / прогноза (без SEO и без CFile::GetPath).
+	 *
+	 * @param int[] $elementIds
+	 * @param string[] $fieldCodes
+	 * @param string[] $propertyCodes
+	 * @param string[] $imageCodes
+	 * @return array<int, array> elementId => before-like
+	 */
+	public static function batchPeekElements(
+		int $iblockId,
+		array $elementIds,
+		array $fieldCodes,
+		array $propertyCodes,
+		array $imageCodes
+	): array {
+		if (!Loader::includeModule('iblock') || $iblockId <= 0 || !$elementIds) {
+			return [];
+		}
+
+		$elementIds = array_values(array_unique(array_filter(array_map('intval', $elementIds))));
+		$fieldCodes = array_values(array_unique(array_filter(array_map('strval', $fieldCodes))));
+		$propertyCodes = array_values(array_unique(array_filter(array_map('strval', $propertyCodes))));
+		$imageCodes = array_values(array_unique(array_filter(array_map('strval', $imageCodes))));
+		$elementImageCodes = ['PREVIEW_PICTURE', 'DETAIL_PICTURE'];
+		$filePropCodes = [];
+		foreach ($imageCodes as $code) {
+			if (!in_array($code, $elementImageCodes, true)) {
+				$filePropCodes[] = $code;
+			}
+		}
+		$propFetchCodes = array_values(array_unique(array_merge($propertyCodes, $filePropCodes)));
+
+		$select = ['ID', 'NAME'];
+		$textFields = ['PREVIEW_TEXT', 'DETAIL_TEXT', 'NAME', 'CODE', 'TAGS'];
+		foreach ($fieldCodes as $code) {
+			if (in_array($code, $textFields, true) && !in_array($code, $select, true)) {
+				$select[] = $code;
+			}
+		}
+		foreach ($imageCodes as $code) {
+			if (in_array($code, $elementImageCodes, true) && !in_array($code, $select, true)) {
+				$select[] = $code;
+			}
+		}
+		if (!in_array('PREVIEW_TEXT', $select, true) && in_array('PREVIEW_TEXT', $fieldCodes, true)) {
+			$select[] = 'PREVIEW_TEXT';
+		}
+		if (!in_array('DETAIL_TEXT', $select, true) && in_array('DETAIL_TEXT', $fieldCodes, true)) {
+			$select[] = 'DETAIL_TEXT';
+		}
+
+		$out = [];
+		foreach (array_chunk($elementIds, 500) as $chunk) {
+			$res = \CIBlockElement::GetList(
+				[],
+				['IBLOCK_ID' => $iblockId, 'ID' => $chunk, 'CHECK_PERMISSIONS' => 'N'],
+				false,
+				false,
+				$select
+			);
+			$chunkProps = [];
+			if ($propFetchCodes) {
+				\CIBlockElement::GetPropertyValuesArray(
+					$chunkProps,
+					$iblockId,
+					['ID' => $chunk],
+					['CODE' => $propFetchCodes],
+					['USE_PROPERTY_ID' => 'N', 'PROPERTY_FIELDS' => ['VALUE', 'VALUE_ENUM', 'PROPERTY_TYPE']]
+				);
+			}
+			while ($f = $res->Fetch()) {
+				$id = (int)($f['ID'] ?? 0);
+				if ($id <= 0) {
+					continue;
+				}
+				$fields = [
+					'ID' => (string)$id,
+					'NAME' => (string)($f['NAME'] ?? ''),
+					'PREVIEW_TEXT' => (string)($f['PREVIEW_TEXT'] ?? ''),
+					'DETAIL_TEXT' => (string)($f['DETAIL_TEXT'] ?? ''),
+				];
+				foreach ($fieldCodes as $code) {
+					if (!array_key_exists($code, $fields) && array_key_exists($code, $f)) {
+						$fields[$code] = is_scalar($f[$code]) ? (string)$f[$code] : '';
+					}
+				}
+
+				$properties = [];
+				$propRow = is_array($chunkProps[$id] ?? null) ? $chunkProps[$id] : [];
+				foreach ($propertyCodes as $code) {
+					$properties[$code] = self::flattenPropertyPeek($propRow[$code] ?? null);
+				}
+
+				$images = [];
+				foreach ($imageCodes as $code) {
+					$fileId = 0;
+					if (in_array($code, $elementImageCodes, true)) {
+						$fileId = (int)($f[$code] ?? 0);
+					} else {
+						$fileId = self::fileIdFromPropertyPeek($propRow[$code] ?? null);
+					}
+					$images[$code] = ['id' => $fileId, 'src' => ''];
+				}
+
+				$out[$id] = [
+					'fields' => $fields,
+					'properties' => $properties,
+					'images' => $images,
+					'seo' => [],
+				];
+			}
+		}
+
+		return $out;
+	}
+
+	/**
+	 * @param mixed $prop
+	 */
+	protected static function flattenPropertyPeek($prop): string
+	{
+		if ($prop === null || $prop === '' || $prop === false) {
+			return '';
+		}
+		if (!is_array($prop)) {
+			return trim((string)$prop);
+		}
+		// GetPropertyValuesArray: CODE => ['VALUE' => ...] or list of values
+		if (array_key_exists('VALUE', $prop) || array_key_exists('VALUE_ENUM', $prop)) {
+			$raw = $prop['VALUE_ENUM'] ?? $prop['VALUE'] ?? '';
+			if (is_array($raw) && array_key_exists('TEXT', $raw)) {
+				return trim((string)$raw['TEXT']);
+			}
+			if (is_array($raw)) {
+				return trim(implode(', ', array_map('strval', $raw)));
+			}
+			return trim((string)$raw);
+		}
+		$parts = [];
+		foreach ($prop as $row) {
+			if (!is_array($row)) {
+				$v = trim((string)$row);
+				if ($v !== '') {
+					$parts[] = $v;
+				}
+				continue;
+			}
+			$raw = $row['VALUE_ENUM'] ?? $row['VALUE'] ?? '';
+			if (is_array($raw) && array_key_exists('TEXT', $raw)) {
+				$v = trim((string)$raw['TEXT']);
+			} elseif (is_array($raw)) {
+				$v = trim(implode(', ', array_map('strval', $raw)));
+			} else {
+				$v = trim((string)$raw);
+			}
+			if ($v !== '') {
+				$parts[] = $v;
+			}
+		}
+		return $parts ? implode(', ', $parts) : '';
+	}
+
+	/**
+	 * @param mixed $prop
+	 */
+	protected static function fileIdFromPropertyPeek($prop): int
+	{
+		if ($prop === null || $prop === '' || $prop === false) {
+			return 0;
+		}
+		if (!is_array($prop)) {
+			return (int)$prop;
+		}
+		if (array_key_exists('VALUE', $prop)) {
+			return (int)$prop['VALUE'];
+		}
+		foreach ($prop as $row) {
+			if (!is_array($row)) {
+				$id = (int)$row;
+				if ($id > 0) {
+					return $id;
+				}
+				continue;
+			}
+			$id = (int)($row['VALUE'] ?? 0);
+			if ($id > 0) {
+				return $id;
+			}
+		}
+		return 0;
+	}
+
+	/**
+	 * @param int[] $sectionIds
+	 * @param string[] $fieldCodes
+	 * @param string[] $ufCodes
+	 * @param string[] $imageCodes
+	 * @return array<int, array>
+	 */
+	public static function batchPeekSections(
+		int $iblockId,
+		array $sectionIds,
+		array $fieldCodes,
+		array $ufCodes,
+		array $imageCodes
+	): array {
+		if (!Loader::includeModule('iblock') || $iblockId <= 0 || !$sectionIds) {
+			return [];
+		}
+
+		$sectionIds = array_values(array_unique(array_filter(array_map('intval', $sectionIds))));
+		$fieldCodes = array_values(array_unique(array_filter(array_map('strval', $fieldCodes))));
+		$ufCodes = array_values(array_unique(array_filter(array_map('strval', $ufCodes))));
+		$imageCodes = array_values(array_unique(array_filter(array_map('strval', $imageCodes))));
+		$sectionImageCodes = ['PICTURE', 'DETAIL_PICTURE'];
+
+		$select = ['ID', 'NAME', 'DESCRIPTION'];
+		foreach ($imageCodes as $code) {
+			if (in_array($code, $sectionImageCodes, true) && !in_array($code, $select, true)) {
+				$select[] = $code;
+			}
+			if (strncmp($code, 'UF_', 3) === 0 && !in_array($code, $select, true)) {
+				$select[] = $code;
+			}
+		}
+		foreach ($ufCodes as $code) {
+			if (strncmp($code, 'UF_', 3) === 0 && !in_array($code, $select, true)) {
+				$select[] = $code;
+			}
+		}
+
+		$out = [];
+		foreach (array_chunk($sectionIds, 500) as $chunk) {
+			$res = \CIBlockSection::GetList(
+				[],
+				['IBLOCK_ID' => $iblockId, 'ID' => $chunk, 'CHECK_PERMISSIONS' => 'N'],
+				false,
+				$select
+			);
+			while ($f = $res->Fetch()) {
+				$id = (int)($f['ID'] ?? 0);
+				if ($id <= 0) {
+					continue;
+				}
+				$fields = [
+					'ID' => (string)$id,
+					'NAME' => (string)($f['NAME'] ?? ''),
+					'DESCRIPTION' => (string)($f['DESCRIPTION'] ?? ''),
+				];
+				foreach ($fieldCodes as $code) {
+					if (!array_key_exists($code, $fields) && array_key_exists($code, $f)) {
+						$fields[$code] = is_scalar($f[$code]) ? (string)$f[$code] : '';
+					}
+				}
+				$properties = [];
+				foreach ($ufCodes as $code) {
+					$raw = $f[$code] ?? '';
+					if (is_array($raw)) {
+						$raw = implode(', ', array_map('strval', $raw));
+					}
+					$properties[$code] = trim((string)$raw);
+				}
+				$images = [];
+				foreach ($imageCodes as $code) {
+					$fileId = (int)($f[$code] ?? 0);
+					$images[$code] = ['id' => $fileId, 'src' => ''];
+				}
+				$out[$id] = [
+					'fields' => $fields,
+					'properties' => $properties,
+					'images' => $images,
+					'seo' => [],
+					'entity_type' => 'sections',
+				];
+			}
+		}
+
+		return $out;
+	}
+
+	/**
 	 * Snapshot of an iblock section for «Было» / only_empty classify.
 	 *
 	 * @param string[]|null $ufCodes section UF_* codes treated as properties
