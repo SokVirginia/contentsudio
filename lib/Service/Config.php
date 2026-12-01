@@ -291,12 +291,12 @@ class Config
 
 	public static function getDefaultTextModel(): string
 	{
-		return 'gpt-4o-mini';
+		return 'gpt-4.1-mini';
 	}
 
 	public static function getDefaultImageModel(): string
 	{
-		return 'gpt-image-1-mini';
+		return 'gpt-image-1.5';
 	}
 
 	/** Legacy flat price (fallback if model tariff missing). */

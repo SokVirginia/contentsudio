@@ -582,7 +582,7 @@ class FieldCatalog
 			'only_empty' => true,
 			'web_search' => false,
 			'max_preview_chars' => null,
-			'model_preset' => 'low',
+			'model_preset' => 'middle',
 			'expert_models' => false,
 			'model_text' => Config::getDefaultTextModel(),
 			'model_image' => Config::getDefaultImageModel(),

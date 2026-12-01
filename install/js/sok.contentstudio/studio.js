@@ -146,9 +146,9 @@
 			only_empty: true,
 			web_search: false,
 			max_preview_chars: '',
-			model_preset: 'low',
-			model_text: 'gpt-4o-mini',
-			model_image: 'gpt-image-1-mini',
+			model_preset: 'middle',
+			model_text: 'gpt-4.1-mini',
+			model_image: 'gpt-image-1.5',
 			expert_models: false,
 			prompts: { text: '', properties: '', images: '', by_code: {} },
 			text: { format: 'html', by_code: {} },
@@ -2039,6 +2039,27 @@
 					}
 				}
 			);
+			// Without type-level hints, settings live per field — open new rows once.
+			// Respect later collapse (false); only seed undefined codes.
+			watch(
+				[showPerFieldPanel, showTypeHintsSection, () => (selectedTargets.value || []).map((t) => t.code).join('|')],
+				() => {
+					if (!showPerFieldPanel.value || showTypeHintsSection.value) {
+						return;
+					}
+					const next = Object.assign({}, fieldPromptOpen.value);
+					let changed = false;
+					(selectedTargets.value || []).forEach((t) => {
+						if (next[t.code] === undefined) {
+							next[t.code] = true;
+							changed = true;
+						}
+					});
+					if (changed) {
+						fieldPromptOpen.value = next;
+					}
+				}
+			);
 			/** Soft warning only: empty brief and no type/field hints. Does not block start. */
 			const briefEmptyWarning = computed(() => {
 				if (!genHasAny.value) return false;
@@ -2501,10 +2522,10 @@
 					only_empty: !d || d.only_empty !== false,
 					web_search: false,
 					max_preview_chars: '',
-					model_preset: (d && d.model_preset) || cur.model_preset || 'low',
+					model_preset: (d && d.model_preset) || cur.model_preset || 'middle',
 					expert_models: !!(d && d.expert_models),
-					model_text: (d && d.model_text) || cur.model_text || 'gpt-4o-mini',
-					model_image: (d && d.model_image) || cur.model_image || 'gpt-image-1-mini',
+					model_text: (d && d.model_text) || cur.model_text || 'gpt-4.1-mini',
+					model_image: (d && d.model_image) || cur.model_image || 'gpt-image-1.5',
 					prompts: {
 						text: promptsIn.text || '',
 						properties: promptsIn.properties || '',
@@ -3702,10 +3723,10 @@
 					only_empty: !!genOptions.value.only_empty,
 					web_search: false,
 					max_preview_chars: maxChars && maxChars > 0 ? maxChars : null,
-					model_preset: genOptions.value.model_preset || 'low',
+					model_preset: genOptions.value.model_preset || 'middle',
 					expert_models: !!genOptions.value.expert_models,
-					model_text: genOptions.value.model_text || 'gpt-4o-mini',
-					model_image: genOptions.value.model_image || 'gpt-image-1-mini',
+					model_text: genOptions.value.model_text || 'gpt-4.1-mini',
+					model_image: genOptions.value.model_image || 'gpt-image-1.5',
 					prompts: {
 						text: prompts.text || '',
 						properties: prompts.properties || '',
@@ -8158,7 +8179,7 @@
 												<span v-if="isEnumTarget(t) && propsCreateNewAllowed(t.code)" class="sok-cs-badge warn">новые значения</span>
 												<span v-if="(genOptions.prompts.by_code||{})[t.code]" class="sok-cs-badge muted">есть уточнение</span>
 											</button>
-											<div v-if="fieldPromptOpen[t.code] || !showTypeHintsSection" class="sok-cs-perfield-body">
+											<div v-if="fieldPromptOpen[t.code]" class="sok-cs-perfield-body">
 												<div class="sok-cs-label-row" style="margin-bottom:6px">
 													<span class="sok-cs-mini-label" style="margin:0">Уточнение</span>
 													<div class="sok-cs-prompt-tools">
