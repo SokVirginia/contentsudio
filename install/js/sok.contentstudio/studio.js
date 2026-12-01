@@ -8518,6 +8518,26 @@
 									<span>{{ item.name }} <em v-if="item.type_label" class="sok-cs-type-badge">{{ item.type_label }}</em></span>
 								</label>
 							</div>
+							<div class="sok-cs-field-group" v-if="pickerImages.length">
+								<div class="sok-cs-field-group-title">
+									Изображения
+									<button type="button" class="sok-cs-link" @click="togglePickerGroup('image', true)">все</button>
+									<button type="button" class="sok-cs-link" @click="togglePickerGroup('image', false)">сброс</button>
+								</div>
+								<p
+									v-if="picturePolicy && picturePolicy.preview_from_detail"
+									class="sok-cs-muted"
+									style="margin:0 0 8px"
+								>
+									В инфоблоке анонс создаётся из детальной картинки.
+									<span v-if="fieldPickerDraft.PREVIEW_PICTURE && fieldPickerDraft.DETAIL_PICTURE"> При выборе обеих анонс от ИИ при применении может быть заменён уменьшенной детальной.</span>
+									<span v-else> Обычно достаточно выбрать только детальную.</span>
+								</p>
+								<label v-for="item in pickerImages" :key="'pi'+item.code" class="sok-cs-check">
+									<input type="checkbox" v-model="fieldPickerDraft[item.code]">
+									<span>{{ item.name }} <code class="sok-cs-code">{{ item.code }}</code> <em v-if="item.type_label" class="sok-cs-type-badge">{{ item.type_label }}</em></span>
+								</label>
+							</div>
 							<div class="sok-cs-field-group" v-if="pickerProperties.length">
 								<div class="sok-cs-field-group-title">
 									Свойства
@@ -8541,26 +8561,6 @@
 								<label v-for="item in pickerSeo" :key="'ps'+item.code" class="sok-cs-check">
 									<input type="checkbox" v-model="fieldPickerDraft[item.code]">
 									<span>{{ item.name }} <em v-if="item.type_label" class="sok-cs-type-badge">{{ item.type_label }}</em></span>
-								</label>
-							</div>
-							<div class="sok-cs-field-group" v-if="pickerImages.length">
-								<div class="sok-cs-field-group-title">
-									Изображения
-									<button type="button" class="sok-cs-link" @click="togglePickerGroup('image', true)">все</button>
-									<button type="button" class="sok-cs-link" @click="togglePickerGroup('image', false)">сброс</button>
-								</div>
-								<p
-									v-if="picturePolicy && picturePolicy.preview_from_detail"
-									class="sok-cs-muted"
-									style="margin:0 0 8px"
-								>
-									В инфоблоке анонс создаётся из детальной картинки.
-									<span v-if="fieldPickerDraft.PREVIEW_PICTURE && fieldPickerDraft.DETAIL_PICTURE"> При выборе обеих анонс от ИИ при применении может быть заменён уменьшенной детальной.</span>
-									<span v-else> Обычно достаточно выбрать только детальную.</span>
-								</p>
-								<label v-for="item in pickerImages" :key="'pi'+item.code" class="sok-cs-check">
-									<input type="checkbox" v-model="fieldPickerDraft[item.code]">
-									<span>{{ item.name }} <code class="sok-cs-code">{{ item.code }}</code> <em v-if="item.type_label" class="sok-cs-type-badge">{{ item.type_label }}</em></span>
 								</label>
 							</div>
 						</div>
