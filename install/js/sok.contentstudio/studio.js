@@ -1732,10 +1732,16 @@
 				};
 			});
 
-			function briefCharsLeft() {
+			const briefOverLimit = computed(() => {
 				const lim = Number(promptLimits.value.brief_chars || 5000);
-				return Math.max(0, lim - String(genPrompt.value || '').length);
-			}
+				const len = String(genPrompt.value || '').length;
+				return lim > 0 && len > lim;
+			});
+			const briefOverLimitText = computed(() => {
+				const lim = Number(promptLimits.value.brief_chars || 5000);
+				const len = String(genPrompt.value || '').length;
+				return 'Превышен лимит брифа: ' + len + ' из ' + lim + ' символов';
+			});
 
 			const activePresetHint = computed(() => {
 				if (genOptions.value.expert_models) {
@@ -6426,7 +6432,8 @@
 				modelPresets,
 				modelTariffs,
 				promptLimits,
-				briefCharsLeft,
+				briefOverLimit,
+				briefOverLimitText,
 				activePresetHint,
 				selectedTargetsShort,
 				applyModelPreset,
@@ -7987,9 +7994,13 @@
 										@focus="markPromptTarget('brief', $event)"
 										@blur="onPromptEdited"
 									></textarea>
-									<div class="sok-cs-brief-meta">
-										<span class="sok-cs-muted">Осталось {{ briefCharsLeft() }} из {{ promptLimits.brief_chars || 5000 }} символов (после подстановки переменных длина тоже ограничивается)</span>
-									</div>
+									<p
+										v-if="briefOverLimit"
+										class="sok-cs-policy-banner is-warn"
+										style="margin-top:8px"
+									>
+										{{ briefOverLimitText }}
+									</p>
 									<p
 										v-if="briefEmptyWarning"
 										class="sok-cs-policy-banner is-info"
